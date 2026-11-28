@@ -17,6 +17,7 @@ import {
   revokeAdminSession,
   revokeAdminUserSessions,
   validateSsoSession,
+  logoutSession,
 } from "@/lib/api";
 import { SecurityAuditPanel } from "@/components/SecurityAuditPanel";
 import { AdminTransactionsPanel } from "@/components/AdminTransactionsPanel";
@@ -88,6 +89,10 @@ export default function UserManagementPage() {
       router.push("/login");
       return;
     }
+    if (session.user.role !== "ADMIN") {
+      router.push("/dashboard");
+      return;
+    }
 
     validateSsoSession(session.user.userId, session.token).then((res) => {
       if (!res.success && !res.networkError) {
@@ -108,6 +113,7 @@ export default function UserManagementPage() {
     loading: usersLoading,
     actionError,
     actionSuccess,
+    loadUsers,
     createUser,
     batchCreateUsers,
     deleteUser,
@@ -158,7 +164,11 @@ export default function UserManagementPage() {
   const [credentialsCopied, setCredentialsCopied] = useState(false);
 
   // Service Assignment Modal State
-  const [assignModalUser, setAssignModalUser] = useState<AdminUser | null>(null);
+  const [assignModalUserId, setAssignModalUserId] = useState<number | null>(null);
+  const assignModalUser = useMemo(
+    () => users.find((u) => u.id === assignModalUserId) || null,
+    [users, assignModalUserId]
+  );
 
   // Quick Invite Modal State
   const [inviteModalUser, setInviteModalUser] = useState<AdminUser | null>(null);
@@ -265,8 +275,8 @@ export default function UserManagementPage() {
     }
 
     const finalPassword = singlePasswordMode === "auto" ? singleTempPassword : singleCustomPassword.trim();
-    if (!finalPassword || finalPassword.length < 6) {
-      setSingleErr("Password must be at least 6 characters.");
+    if (!finalPassword || finalPassword.length < 8) {
+      setSingleErr("Password must be at least 8 characters.");
       return;
     }
 
@@ -324,11 +334,14 @@ export default function UserManagementPage() {
 
     if (created && created.length > 0) {
       setProvisionModalOpen(false);
-      const creds = created.map((c, idx) => ({
+      const creds = created.map((c) => ({
         fullName: c.fullName,
         email: c.email,
-        tempPass: parsedBulkUsers[idx]?.password || "TempPass",
-        role: "USER",
+        tempPass:
+          (c as { temporaryPassword?: string }).temporaryPassword ||
+          parsedBulkUsers.find((u) => u.email.toLowerCase() === c.email.toLowerCase())?.password ||
+          "TempPass",
+        role: c.role || "USER",
       }));
       setCreatedCredentialsList(creds);
       setCredentialsCopied(false);
@@ -352,7 +365,7 @@ export default function UserManagementPage() {
     ];
     const rows = createdCredentialsList.map(
       (c, idx) =>
-        `${idx + 1}. ${c.fullName}\n   Email: ${c.email}\n   Temporary Password: ${c.tempPass}\n   Role: Standard Member (USER)\n`
+        `${idx + 1}. ${c.fullName}\n   Email: ${c.email}\n   Temporary Password: ${c.tempPass}\n   Role: ${c.role || "USER"}\n`
     );
     const footer = [
       "==================================================",
@@ -442,11 +455,11 @@ export default function UserManagementPage() {
   }, [currentUser?.company, currentUser?.userId]);
 
   useEffect(() => {
-    if (currentUser?.company) {
+    if (isAdmin && currentUser?.company) {
       loadOrgPolicy();
       loadAdminSessions();
     }
-  }, [currentUser?.company, loadOrgPolicy, loadAdminSessions]);
+  }, [isAdmin, currentUser?.company, loadOrgPolicy, loadAdminSessions]);
 
   // Policy Handlers
   const handleTogglePolicyMfa = async () => {
@@ -471,6 +484,31 @@ export default function UserManagementPage() {
       setPolicyFeedback({
         type: "error",
         text: res.message || "Failed to update organization security policy.",
+      });
+    }
+  };
+
+  const handleUpdateSessionDuration = async (nextHours: number) => {
+    if (!currentUser?.company) return;
+    setPolicySaving(true);
+    setPolicyFeedback(null);
+    const res = await updateOrganizationPolicy({
+      adminId: currentUser.userId,
+      company: currentUser.company,
+      mfaEnforced: Boolean(orgPolicy?.mfaEnforced),
+      sessionDurationHours: nextHours,
+    });
+    setPolicySaving(false);
+    if (res.success && res.data) {
+      setOrgPolicy(res.data);
+      setPolicyFeedback({
+        type: "success",
+        text: `Organization policy updated: Maximum SSO session lifespan set to ${nextHours} hours.`,
+      });
+    } else {
+      setPolicyFeedback({
+        type: "error",
+        text: res.message || "Failed to update session lifespan policy.",
       });
     }
   };
@@ -602,21 +640,29 @@ export default function UserManagementPage() {
       setCsvText("");
       setCsvFileName("");
       setCsvPreviewRows([]);
-      window.location.reload();
+      loadUsers();
     } else {
       setCsvErr(res.message || "Failed to import CSV roster.");
     }
   };
 
   const handleSignOut = () => {
+    const session = getStoredSession();
+    if (session?.token) {
+      logoutSession(session.token).catch(() => {});
+    }
     clearSession();
     router.push("/login");
   };
 
-  const handleInactivityTimeout = () => {
+  const handleInactivityTimeout = useCallback(() => {
+    const session = getStoredSession();
+    if (session?.token) {
+      logoutSession(session.token).catch(() => {});
+    }
     clearSession();
     router.push("/login?reason=inactivity_timeout");
-  };
+  }, [router]);
 
   const {
     isWarningOpen: isInactivityWarningOpen,
@@ -1144,9 +1190,19 @@ export default function UserManagementPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950 px-3 py-1.5 rounded-xl border border-cyan-800">
-                    {orgPolicy?.sessionDurationHours || 24} HOURS
-                  </span>
+                  <select
+                    aria-label="Maximum SSO Session Lifespan"
+                    value={orgPolicy?.sessionDurationHours || 24}
+                    disabled={policySaving || policyLoading}
+                    onChange={(e) => handleUpdateSessionDuration(Number(e.target.value))}
+                    className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950 px-3 py-1.5 rounded-xl border border-cyan-800 focus:outline-none focus:border-cyan-400 cursor-pointer disabled:opacity-50"
+                  >
+                    {[1, 4, 8, 12, 24, 72, 168].map((hrs) => (
+                      <option key={hrs} value={hrs} className="bg-slate-950 text-white">
+                        {hrs} {hrs === 1 ? "HOUR" : "HOURS"}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -1419,7 +1475,7 @@ export default function UserManagementPage() {
 
                                 <button
                                   type="button"
-                                  onClick={() => setAssignModalUser(u)}
+                                  onClick={() => setAssignModalUserId(u.id)}
                                   className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-cyan-300 text-xs font-semibold transition-all cursor-pointer"
                                 >
                                   Services
@@ -2180,7 +2236,7 @@ export default function UserManagementPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setAssignModalUser(null)}
+                onClick={() => setAssignModalUserId(null)}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -2233,7 +2289,7 @@ export default function UserManagementPage() {
             <div className="flex items-center justify-end pt-3 border-t border-white/10">
               <button
                 type="button"
-                onClick={() => setAssignModalUser(null)}
+                onClick={() => setAssignModalUserId(null)}
                 className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
               >
                 Close

@@ -72,7 +72,7 @@ export default function PricingPage() {
     const session = getStoredSession();
     if (session?.user) {
       validateSsoSession(session.user.userId, session.token).then((res) => {
-        if (!res.success) {
+        if (!res.success && !res.networkError) {
           clearSession();
           setUser(null);
         }
@@ -128,7 +128,7 @@ export default function PricingPage() {
         "Up to 5 Connected SSO Applications",
         "RFC 6238 TOTP Multi-Factor Authentication",
         "Supabase PostgreSQL Session Pooler over IPv4",
-        "Mobile Authenticator Android APK Access (/dw)",
+        "Mobile Authenticator Android APK Access",
         "Standard BCrypt Credential Hashing",
         "Public REST API Gateway & Documentation",
       ],
@@ -144,7 +144,7 @@ export default function PricingPage() {
       highlighted: true,
       features: [
         "Unlimited Connected Enterprise SSO Applications",
-        "Dual-Factor Push Authorization (2-Digit Match Code)",
+        "Dual-Factor Push Authorization (YES / NO Approval)",
         "Central IAM Admin User Roster & Batch Provisioning",
         "Multi-Tenant Workspace & Company Isolation",
         "Render Keep-Alive Inactivity Sleep Mitigation",
@@ -164,7 +164,7 @@ export default function PricingPage() {
       features: [
         "Dedicated Supabase PostgreSQL Connection Pooler",
         "Custom OAuth 2.0, SAML 2.0 & Webhook Integration",
-        "Custom Match Code Algorithm & Expiry Policies",
+        "Custom Push Approval & Session Expiry Policies",
         "Role-Based Access Control (RBAC) Hierarchy",
         "99.95% API Availability Guarantee",
         "Full Audit Log Export to SIEM (JSON / CSV)",
@@ -414,6 +414,11 @@ export default function PricingPage() {
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                     <span>COMPANY ADMIN (BILLING ACCESS GRANTED)</span>
+                  </div>
+                ) : isPersonalAccount ? (
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                    <span>PERSONAL ACCOUNT OWNER (BILLING ACCESS GRANTED)</span>
                   </div>
                 ) : (
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
@@ -685,7 +690,7 @@ export default function PricingPage() {
               <tr>
                 <td className="py-3 px-4 font-medium text-white">Out-of-band Push Challenge</td>
                 <td className="py-3 px-4 text-slate-500">Not Included</td>
-                <td className="py-3 px-4 text-emerald-400">Included (2-Digit Match)</td>
+                <td className="py-3 px-4 text-emerald-400">Included (YES / NO Push)</td>
                 <td className="py-3 px-4 text-emerald-400">Included (Biometric Match)</td>
               </tr>
               <tr>

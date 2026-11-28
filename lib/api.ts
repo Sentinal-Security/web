@@ -22,7 +22,7 @@ import {
   SessionDto,
   CsvImportReport,
 } from "@/types/admin";
-import { clearSession } from "@/lib/session";
+import { clearSession, getStoredSession } from "@/lib/session";
 import { SecurityAuditRecord, ClientTelemetryPayload } from "@/types/audit";
 
 export * from "@/types/auth";
@@ -391,6 +391,20 @@ export async function loginWithGoogle(
   }
 }
 
+export async function logoutSession(ssoToken?: string): Promise<void> {
+  const token = ssoToken || getStoredSession()?.token;
+  if (!token) return;
+  try {
+    await fetch(`${API_BASE_URL}/api/auth/logout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ssoToken: token }),
+    });
+  } catch {
+    // Best-effort server session revocation
+  }
+}
+
 export async function validateSsoSession(
   userId?: number,
   ssoToken?: string
@@ -523,13 +537,17 @@ export async function deleteUserService(
 
 export async function launchUserService(
   id: number,
-  payload: LaunchServicePayload
+  payload: LaunchServicePayload & { ssoToken?: string }
 ): Promise<LaunchServiceResponse> {
   try {
+    const token = payload.ssoToken || getStoredSession()?.token;
     const res = await fetch(`${API_BASE_URL}/api/services/${id}/launch`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { "X-Sentinel-Token": token } : {}),
+      },
+      body: JSON.stringify({ ...payload, ssoToken: token }),
     });
     const json = await res.json();
     return {

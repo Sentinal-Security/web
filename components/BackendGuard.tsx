@@ -48,8 +48,7 @@ const BACKGROUND_PATHS = [
   "/api/audit/event",
   "/api/auth/validate",
   "/api/status/system",
-  "/api/mfa/status/",
-  "/api/mfa/pending/",
+  "/api/mfa/challenge/",
 ];
 
 function resolveErrorTitle(url: string, status: number): string {
@@ -127,18 +126,18 @@ export default function BackendGuard({ children }: { children: React.ReactNode }
 
     try {
       const session = getStoredSession();
-      if (session?.user?.userId) {
+      if (session?.user?.userId && session?.token) {
         rawFetch(`${API_BASE_URL}/api/auth/validate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: session.user.userId }),
+          body: JSON.stringify({ userId: session.user.userId, ssoToken: session.token }),
         }).catch(() => {});
 
         const role = session.user.role?.toUpperCase();
-        if (role === "ADMIN" || role === "SUPER_ADMIN") {
-          rawFetch(`${API_BASE_URL}/api/admin/audit-logs?limit=5`, {
+        if (role === "ADMIN" && session.user.company) {
+          rawFetch(`${API_BASE_URL}/api/admin/audit-logs?adminId=${session.user.userId}&limit=5`, {
             method: "GET",
-            headers: session.token ? { Authorization: `Bearer ${session.token}` } : {},
+            headers: { "X-Sentinel-Token": session.token },
             cache: "no-store",
           }).catch(() => {});
         }
@@ -229,34 +228,6 @@ export default function BackendGuard({ children }: { children: React.ReactNode }
           });
           probeHealth();
           return res;
-        }
-
-        const contentType = res.headers.get("content-type") || "";
-        if (contentType.includes("application/json")) {
-          try {
-            const cloned = res.clone();
-            const data = await cloned.json();
-            if (!res.ok || data?.success === false) {
-              const serverMsg =
-                data?.message ||
-                data?.error ||
-                `The server rejected this request (HTTP ${res.status}).`;
-              setNoticeModal({
-                title: resolveErrorTitle(url, res.status),
-                message: serverMsg,
-                type: "error",
-                detail: `HTTP ${res.status}`,
-              });
-            }
-          } catch {
-            // Non-JSON or unreadable body; ignore
-          }
-        } else if (!res.ok) {
-          setNoticeModal({
-            title: resolveErrorTitle(url, res.status),
-            message: `Request failed with status HTTP ${res.status}. Please try again.`,
-            type: "error",
-          });
         }
 
         return res;

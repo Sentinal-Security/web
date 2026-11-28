@@ -2,19 +2,24 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { getStoredSession } from "@/lib/session";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 
 export default function Header() {
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    const session = getStoredSession();
-    if (session && session.user) {
-      setIsAuthenticated(true);
-    }
-  }, []);
+    const syncAuth = () => {
+      const session = getStoredSession();
+      setIsAuthenticated(Boolean(session && session.user));
+    };
+    syncAuth();
+    window.addEventListener("storage", syncAuth);
+    return () => window.removeEventListener("storage", syncAuth);
+  }, [pathname]);
 
   return (
     <header className="sticky top-0 z-50 w-full bg-surface-header backdrop-blur-md border-b border-line-subtle transition-colors">
@@ -81,12 +86,6 @@ export default function Header() {
             </div>
           </div>
 
-          <Link
-            href="/docs"
-            className="hover:text-cyan-400 transition-colors"
-          >
-            API Integration
-          </Link>
           <Link
             href="/docs"
             className="hover:text-cyan-400 transition-colors"
@@ -224,7 +223,11 @@ export default function Header() {
           >
             Mobile App
           </Link>
-          <div className="pt-4 border-t border-white/10">
+          <div className="pt-4 border-t border-white/10 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Appearance</span>
+              <ThemeToggleButton />
+            </div>
             {isAuthenticated ? (
               <Link
                 href="/dashboard"

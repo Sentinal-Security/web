@@ -23,6 +23,7 @@ import {
   changeUserPassword,
   getPersonalAuditLogs,
   validateSsoSession,
+  logoutSession,
   launchUserService,
   initiateMfaChallenge,
   getMfaChallengeStatus,
@@ -37,17 +38,6 @@ import { WorkstationOnboardingModal } from "@/components/WorkstationOnboardingMo
 import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
 import { InactivityWarningModal } from "@/components/session/InactivityWarningModal";
 
-export interface SidebarPreferences {
-  applications: boolean;
-  userDirectory: boolean;
-  auditLogs: boolean;
-  apiDocs: boolean;
-  connectService: boolean;
-  mobileMfa: boolean;
-  downloadApp: boolean;
-  planBilling: boolean;
-  termsAgreements: boolean;
-}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -56,20 +46,8 @@ export default function DashboardPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
 
-  // Sidebar Collapse & Nav Customization State
+  // Sidebar Collapse State
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [navCustomizerOpen, setNavCustomizerOpen] = useState(false);
-  const [sidebarPrefs, setSidebarPrefs] = useState<SidebarPreferences>({
-    applications: true,
-    userDirectory: true,
-    auditLogs: true,
-    apiDocs: true,
-    connectService: true,
-    mobileMfa: true,
-    downloadApp: true,
-    planBilling: true,
-    termsAgreements: true,
-  });
 
   useEffect(() => {
     try {
@@ -88,65 +66,6 @@ export default function DashboardPage() {
       } catch {}
       return next;
     });
-  };
-
-  useEffect(() => {
-    if (!user) return;
-    try {
-      const saved = localStorage.getItem(`sentinel_sidebar_prefs_${user.userId}`);
-      if (saved) {
-        setSidebarPrefs(JSON.parse(saved));
-      } else {
-        const isEmp = Boolean(user.company && user.company.toLowerCase() !== "personal" && user.role !== "ADMIN");
-        const isAdm = user.role === "ADMIN";
-        if (isEmp) {
-          setSidebarPrefs({
-            applications: true,
-            userDirectory: false,
-            auditLogs: false,
-            apiDocs: false,
-            connectService: false,
-            mobileMfa: true,
-            downloadApp: true,
-            planBilling: false,
-            termsAgreements: true,
-          });
-        } else if (isAdm) {
-          setSidebarPrefs({
-            applications: true,
-            userDirectory: true,
-            auditLogs: true,
-            apiDocs: true,
-            connectService: true,
-            mobileMfa: true,
-            downloadApp: true,
-            planBilling: true,
-            termsAgreements: true,
-          });
-        } else {
-          setSidebarPrefs({
-            applications: true,
-            userDirectory: false,
-            auditLogs: false,
-            apiDocs: true,
-            connectService: true,
-            mobileMfa: true,
-            downloadApp: true,
-            planBilling: true,
-            termsAgreements: true,
-          });
-        }
-      }
-    } catch {}
-  }, [user]);
-
-  const updateSidebarPrefs = (newPrefs: SidebarPreferences) => {
-    setSidebarPrefs(newPrefs);
-    if (user?.userId) {
-      try {
-        localStorage.setItem(`sentinel_sidebar_prefs_${user.userId}`, JSON.stringify(newPrefs));
-      } catch {}
-    }
   };
 
   // Gateway Connectivity & Standby Detection
@@ -293,7 +212,6 @@ export default function DashboardPage() {
   };
 
   // 2FA Delivery Method Preference State
-  const [mfaMethodModalOpen, setMfaMethodModalOpen] = useState(false);
   const [preferredMfaMethod, setPreferredMfaMethod] = useState<"APP" | "EMAIL">(
     (user?.preferredMfaMethod as "APP" | "EMAIL") || "APP"
   );
@@ -575,7 +493,7 @@ export default function DashboardPage() {
     }
   };
 
-  // Start the mobile step-up flow: push a number-match challenge to the paired authenticator
+  // Start the mobile step-up flow: push a YES/NO challenge to the paired authenticator
   const startServiceStepUp = async (app: AppIntegration) => {
     if (!user?.userId) return;
     setLaunchingAppId(String(app.id));
@@ -616,27 +534,66 @@ export default function DashboardPage() {
       return;
     }
 
-    // 2FA enabled, Vault app, or service enforces MFA -> mobile step-up approval is mandatory
+    const isVaultApp = Boolean(app.isVault || app.type === "vault");
     const serviceEnforcesMfa = Boolean(app.mfaRequired || app.metrics?.mfaRequired);
-    if (user?.mfaEnabled || app.isVault || app.type === "vault" || serviceEnforcesMfa) {
-      if (!user?.mfaEnabled && !app.isVault && app.type !== "vault") {
-        setForbiddenModal({
-          appName: app.name,
-          title: "Multi-Factor Authentication Required",
-          reason: `Access to ${app.name} requires mobile authenticator verification under Sentinel Zero-Trust policy. Please pair your Sentinel Mobile Authenticator app to access this service.`,
-        });
-        return;
-      }
+
+    if (user?.mfaEnabled && (isVaultApp || serviceEnforcesMfa)) {
       await startServiceStepUp(app);
       return;
     }
 
-    // If MFA is not yet configured, inform user that mobile authentication is mandatory
-    setForbiddenModal({
-      appName: app.name,
-      title: "Mobile Authenticator Required",
-      reason: "Sentinel Zero-Trust access control requires mobile authenticator verification before launching applications. Please pair your mobile authenticator in Security Settings.",
-    });
+    if (!user?.mfaEnabled && serviceEnforcesMfa && !isVaultApp) {
+      setForbiddenModal({
+        appName: app.name,
+        title: "Multi-Factor Authentication Required",
+        reason: `Access to ${app.name} requires mobile authenticator verification under Sentinel Zero-Trust policy. Please pair your Sentinel Mobile Authenticator app to access this service.`,
+      });
+      return;
+    }
+
+    // Direct launch (MFA not enabled or not required for this app/vault item)
+    setLaunchingAppId(String(app.id));
+    try {
+      let launchData: {
+        redirectUrl?: string;
+        ssoToken?: string;
+        isVault?: boolean;
+        vaultUsername?: string;
+        vaultPassword?: string;
+      } | undefined;
+
+      if (app.backendId && user?.userId) {
+        const res = await launchUserService(Number(app.backendId), { userId: user.userId });
+        if (!res.success) {
+          setForbiddenModal({
+            appName: app.name,
+            title: "Launch Blocked",
+            reason: res.message || "Service launch could not be authorized.",
+          });
+          return;
+        }
+        launchData = res.data;
+      }
+
+      const { destination, isExternal } = buildLaunchTarget(app, launchData);
+      if (isVaultApp) {
+        setServiceApprovalModal({
+          app,
+          challengeId: 0,
+          matchCode: "",
+          status: "APPROVED",
+          destination,
+          isExternal,
+          isVault: true,
+          vaultUsername: launchData?.vaultUsername || app.vaultUsername || "",
+          vaultPassword: launchData?.vaultPassword || "",
+        });
+      } else {
+        openLaunchTarget(destination, isExternal);
+      }
+    } finally {
+      setLaunchingAppId(null);
+    }
   };
 
   // MFA Pairing Modal State
@@ -774,9 +731,6 @@ export default function DashboardPage() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("setup_mfa") === "required") {
         setMfaMandateActive(true);
-        if (!session.user.mfaEnabled) {
-          setPairingModalOpen(true);
-        }
       }
     }
 
@@ -787,6 +741,7 @@ export default function DashboardPage() {
           detail: {
             isLoggedIn: Boolean(stored?.user),
             user: stored?.user || null,
+            token: stored?.token,
           },
         })
       );
@@ -937,18 +892,20 @@ export default function DashboardPage() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     try {
       localStorage.removeItem("sentinel_impersonated_session");
     } catch {}
+    await logoutSession(ssoToken || undefined);
     clearSession();
     router.push("/login");
   };
 
-  const handleInactivityTimeout = useCallback(() => {
+  const handleInactivityTimeout = useCallback(async () => {
+    await logoutSession(ssoToken || undefined);
     clearSession();
     router.push("/login?reason=inactivity_timeout");
-  }, [router]);
+  }, [router, ssoToken]);
 
   const {
     isWarningOpen: isInactivityWarningOpen,
@@ -1289,32 +1246,31 @@ export default function DashboardPage() {
               )}
 
               {/* Applications / Launchpad */}
-              {sidebarPrefs.applications && (
-                <button
-                  type="button"
-                  title="Applications"
-                  className={`w-full flex items-center rounded-xl bg-white/5 border border-white/10 text-white font-medium text-xs transition-all cursor-pointer text-left ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                  }`}
+              <button
+                type="button"
+                title="Applications"
+                onClick={() => setSidebarOpen(false)}
+                className={`w-full flex items-center rounded-xl bg-white/5 border border-white/10 text-white font-medium text-xs transition-all cursor-pointer text-left ${
+                  sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
+                }`}
+              >
+                <svg
+                  className="w-4 h-4 text-cyan-400 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 >
-                  <svg
-                    className="w-4 h-4 text-cyan-400 shrink-0"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect x="2" y="3" width="20" height="15" rx="2" />
-                    <path d="M6 14l3.5-4.5 3 3 4-5" />
-                  </svg>
-                  {!sidebarCollapsed && <span>{isPersonalAccount ? "Password Vault" : "Applications"}</span>}
-                </button>
-              )}
+                  <rect x="2" y="3" width="20" height="15" rx="2" />
+                  <path d="M6 14l3.5-4.5 3 3 4-5" />
+                </svg>
+                {!sidebarCollapsed && <span>{isPersonalAccount ? "Password Vault" : "Applications"}</span>}
+              </button>
 
               {/* User Directory (Admin only) */}
-              {isAdmin && sidebarPrefs.userDirectory && (
+              {isAdmin && (
                 <Link
                   href="/users"
                   title="User Directory"
@@ -1332,7 +1288,7 @@ export default function DashboardPage() {
               )}
 
               {/* Audit Logs (Admin only) */}
-              {isAdmin && sidebarPrefs.auditLogs && (
+              {isAdmin && (
                 <Link
                   href="/users?tab=audit"
                   title="Audit Logs"
@@ -1355,7 +1311,7 @@ export default function DashboardPage() {
               )}
 
               {/* Transaction Records (Admin only) */}
-              {isAdmin && sidebarPrefs.planBilling && (
+              {isAdmin && (
                 <Link
                   href="/users?tab=transactions"
                   title="Transaction Records"
@@ -1378,13 +1334,13 @@ export default function DashboardPage() {
               )}
 
               {/* Developer & Integration Section */}
-              {!isEnterpriseEmployee && !isPersonalAccount && (sidebarPrefs.apiDocs || sidebarPrefs.connectService) && !sidebarCollapsed && (
+              {!isEnterpriseEmployee && !isPersonalAccount && !sidebarCollapsed && (
                 <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Developer &amp; SSO
                 </div>
               )}
 
-              {!isEnterpriseEmployee && !isPersonalAccount && sidebarPrefs.apiDocs && (
+              {!isEnterpriseEmployee && !isPersonalAccount && (
                 <Link
                   href="/docs"
                   title="API & Documentation"
@@ -1399,7 +1355,7 @@ export default function DashboardPage() {
                 </Link>
               )}
 
-              {!isEnterpriseEmployee && !isPersonalAccount && sidebarPrefs.connectService && (
+              {!isEnterpriseEmployee && !isPersonalAccount && (
                 <button
                   type="button"
                   title="Connect Service"
@@ -1416,51 +1372,47 @@ export default function DashboardPage() {
               )}
 
               {/* Security & Device Section */}
-              {(sidebarPrefs.mobileMfa || sidebarPrefs.downloadApp) && !sidebarCollapsed && (
+              {!sidebarCollapsed && (
                 <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Security &amp; MFA
                 </div>
               )}
 
-              {sidebarPrefs.mobileMfa && (
-                <button
-                  type="button"
-                  title="Pair Mobile 2FA"
-                  onClick={handleOpenPairingModal}
-                  className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-all cursor-pointer text-left border border-transparent hover:border-white/10 ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                  }`}
-                >
-                  <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Pair Mobile 2FA</span>}
-                </button>
-              )}
+              <button
+                type="button"
+                title="Pair Mobile 2FA"
+                onClick={handleOpenPairingModal}
+                className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-all cursor-pointer text-left border border-transparent hover:border-white/10 ${
+                  sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
+                }`}
+              >
+                <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                {!sidebarCollapsed && <span>Pair Mobile 2FA</span>}
+              </button>
 
-              {sidebarPrefs.downloadApp && (
-                <Link
-                  href="/download"
-                  title="Download Sentinel App"
-                  className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-300 hover:text-white font-medium text-xs transition-all text-left border border-transparent hover:border-white/10 ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                  }`}
-                >
-                  <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Download App</span>}
-                </Link>
-              )}
+              <Link
+                href="/download"
+                title="Download Sentinel App"
+                className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-300 hover:text-white font-medium text-xs transition-all text-left border border-transparent hover:border-white/10 ${
+                  sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
+                }`}
+              >
+                <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+                </svg>
+                {!sidebarCollapsed && <span>Download App</span>}
+              </Link>
 
-              {/* Billing & Subscription Plan (Admin only) */}
-              {isAdmin && sidebarPrefs.planBilling && !sidebarCollapsed && (
+              {/* Billing & Subscription Plan (Admins & Personal Account Owners) */}
+              {(isAdmin || isPersonalAccount) && !sidebarCollapsed && (
                 <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Subscription &amp; Tier
                 </div>
               )}
 
-              {isAdmin && sidebarPrefs.planBilling && (
+              {(isAdmin || isPersonalAccount) && (
                 <Link
                   href="/pricing"
                   title="Plan & Billing"
@@ -1486,36 +1438,18 @@ export default function DashboardPage() {
 
           {/* Bottom Utility Area */}
           <div className="pt-3 border-t border-white/10 space-y-1">
-            {/* Customize Navigation Button */}
-            <button
-              type="button"
-              onClick={() => setNavCustomizerOpen(true)}
-              title="Customize Sidebar Navigation"
-              className={`w-full flex items-center rounded-xl text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors text-xs font-medium cursor-pointer ${
+            <Link
+              href="/terms"
+              title="Terms & Agreements"
+              className={`w-full flex items-center rounded-xl text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors text-xs font-medium ${
                 sidebarCollapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
               }`}
             >
-              <svg className="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <svg className="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              {!sidebarCollapsed && <span>Customize View</span>}
-            </button>
-
-            {sidebarPrefs.termsAgreements && (
-              <Link
-                href="/terms"
-                title="Terms & Agreements"
-                className={`w-full flex items-center rounded-xl text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors text-xs font-medium ${
-                  sidebarCollapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
-                }`}
-              >
-                <svg className="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                {!sidebarCollapsed && <span>Terms &amp; Agreements</span>}
-              </Link>
-            )}
+              {!sidebarCollapsed && <span>Terms &amp; Agreements</span>}
+            </Link>
 
             <button
               type="button"
@@ -1585,7 +1519,7 @@ export default function DashboardPage() {
               </span>
               <div>
                 <span className="font-semibold text-amber-300">Backend API Gateway Cold Start</span>
-                <span className="text-slate-400 mx-2 hidden sm:inline">â€¢</span>
+                <span className="text-slate-400 mx-2 hidden sm:inline">&bull;</span>
                 <span className="text-slate-300 text-[11px]">
                   Free Render instance is resuming from inactivity standby ({coldStartSeconds}s elapsed). Services and MFA challenges may take up to 60s to respond.
                 </span>
@@ -1607,7 +1541,7 @@ export default function DashboardPage() {
               <span className="h-2 w-2 rounded-full bg-red-500 shrink-0" />
               <div>
                 <span className="font-semibold text-red-300">Backend API Gateway Unreachable</span>
-                <span className="text-slate-400 mx-2 hidden sm:inline">â€¢</span>
+                <span className="text-slate-400 mx-2 hidden sm:inline">&bull;</span>
                 <span className="text-slate-300 text-[11px]">
                   Unable to connect to the central authentication service. Retrying in background...
                 </span>
@@ -1628,7 +1562,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
               <span className="font-semibold text-emerald-300">Backend Gateway Connected</span>
-              <span className="text-slate-400 hidden sm:inline">â€¢</span>
+              <span className="text-slate-400 hidden sm:inline">&bull;</span>
               <span className="text-slate-300 text-[11px]">
                 Central API and Supabase PostgreSQL operational {gatewayLatency ? `(${gatewayLatency}ms)` : ""}.
               </span>
@@ -1778,19 +1712,21 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  <Link
-                    href="/pricing"
-                    onClick={() => setProfileDropdownOpen(false)}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
-                  >
-                    <div className="flex items-center gap-2">
-                      <svg className="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                      </svg>
-                      <span>Subscription &amp; Plans</span>
-                    </div>
-                    <span className="text-[10px] text-cyan-400 font-medium">Manage</span>
-                  </Link>
+                  {(isAdmin || isPersonalAccount) && (
+                    <Link
+                      href="/pricing"
+                      onClick={() => setProfileDropdownOpen(false)}
+                      className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
+                    >
+                      <div className="flex items-center gap-2">
+                        <svg className="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                        </svg>
+                        <span>Subscription &amp; Plans</span>
+                      </div>
+                      <span className="text-[10px] text-cyan-400 font-medium">Manage</span>
+                    </Link>
+                  )}
 
                   <div className="px-3 py-1 mb-2 flex items-center justify-between text-xs">
                     <span className="text-slate-400 text-[11px]">MFA Status</span>
@@ -1804,6 +1740,7 @@ export default function DashboardPage() {
                       type="button"
                       onClick={() => {
                         setProfileDropdownOpen(false);
+                        if (isPersonalAccount) setActiveModalTab("vault");
                         setAddModalOpen(true);
                       }}
                       className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer mb-1"
@@ -1811,7 +1748,7 @@ export default function DashboardPage() {
                       <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                       </svg>
-                      <span>Configure Applications</span>
+                      <span>{isPersonalAccount ? "Add Website to Vault" : "Configure Applications"}</span>
                     </button>
                   )}
 
@@ -1826,7 +1763,7 @@ export default function DashboardPage() {
                     <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                     </svg>
-                    <span>Edit Profile Name</span>
+                    <span>Edit Profile &amp; 2FA Channel</span>
                   </button>
 
                   <button
@@ -1912,27 +1849,6 @@ export default function DashboardPage() {
 
             {user?.mfaEnabled ? (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProfileDropdownOpen(false);
-                          setMfaMethodModalOpen(true);
-                          setMfaMethodError("");
-                          setMfaMethodSuccess("");
-                        }}
-                        className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-cyan-300 hover:bg-cyan-500/10 transition-colors flex items-center justify-between cursor-pointer mb-1"
-                      >
-                        <div className="flex items-center gap-2">
-                          <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-                          </svg>
-                          <span>2FA Delivery Method</span>
-                        </div>
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950/60 border border-cyan-800 text-cyan-300">
-                          {user?.preferredMfaMethod === "EMAIL" ? "Email OTP" : "App / Push"}
-                        </span>
-                      </button>
-
                       <button
                         type="button"
                         onClick={async () => {
@@ -2157,22 +2073,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {gatewayStatus === "offline" && (
-          <div className="mb-5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              <span>Sentinel Security Gateway is initializing. If services are slow to load, please wait a moment and refresh.</span>
-            </div>
-            <button
-              type="button"
-              onClick={probeGateway}
-              className="px-2.5 py-1 rounded bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Retry Connection
-            </button>
-          </div>
-        )}
-
         {/* Dynamic Content: Loading vs Empty State vs Configured Services Grid */}
         {servicesLoading ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20 text-slate-400 text-center">
@@ -2300,7 +2200,11 @@ export default function DashboardPage() {
                       {!isEnterpriseEmployee && (
                         <button
                           type="button"
-                          onClick={() => removeApp(app.id)}
+                          onClick={() => {
+                            if (window.confirm(`Remove ${app.name} from your dashboard?`)) {
+                              removeApp(app.id);
+                            }
+                          }}
                           title="Remove integration"
                           className="w-7 h-7 rounded-md bg-white/5 border border-white/5 hover:border-red-500/30 hover:bg-red-500/10 text-slate-400 hover:text-red-400 flex items-center justify-center transition-colors cursor-pointer"
                         >
@@ -2596,7 +2500,7 @@ export default function DashboardPage() {
                     <span>Secure Password Vault & Out-of-Band Push Gate</span>
                   </div>
                   <p className="text-[11px] text-slate-400 leading-relaxed">
-                    Store account credentials for external platforms like Facebook, GitHub, or Gmail. Credentials are encrypted at rest with AES-256 and will remain locked until verified with a 2-digit Sentinel Mobile number match challenge.
+                    Store account credentials for external platforms like Facebook, GitHub, or Gmail. Credentials are encrypted at rest with AES-256 and remain locked until approved via Sentinel Mobile push (YES / NO) or TOTP.
                   </p>
                 </div>
 
@@ -2728,7 +2632,7 @@ export default function DashboardPage() {
                     className="w-4 h-4 rounded border-slate-700 bg-slate-900 text-cyan-400 accent-cyan-500 cursor-pointer"
                   />
                   <label htmlFor="vaultEnforceMfa" className="text-xs text-slate-300 cursor-pointer select-none">
-                    Require Sentinel Push Verification (Number Match) before unlocking credentials
+                    Require Sentinel Push Verification (YES / NO) before unlocking credentials
                   </label>
                 </div>
 
@@ -3209,7 +3113,7 @@ export default function DashboardPage() {
                       }`}
                     >
                       <div className="font-semibold text-xs text-white">Authenticator App</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">TOTP &amp; Push number match</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">TOTP &amp; Push YES / NO approval</div>
                     </button>
                     <button
                       type="button"
@@ -3245,119 +3149,6 @@ export default function DashboardPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* 2FA Delivery Method Modal */}
-      {mfaMethodModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-slate-950 border border-cyan-500/30 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-white">Two-Factor Authentication Method</h3>
-                  <p className="text-[11px] text-slate-400">Configure your primary 2FA verification channel</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMfaMethodModalOpen(false)}
-                className="text-slate-400 hover:text-white cursor-pointer p-1"
-                aria-label="Close"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {mfaMethodSuccess && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">
-                {mfaMethodSuccess}
-              </div>
-            )}
-            {mfaMethodError && (
-              <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
-                {mfaMethodError}
-              </div>
-            )}
-
-            <div className="space-y-3 mb-5">
-              {/* Option 1: Mobile App */}
-              <div
-                onClick={() => handleSaveMfaPreference("APP")}
-                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-                  preferredMfaMethod === "APP"
-                    ? "bg-cyan-500/10 border-cyan-500/60 shadow-[0_0_15px_rgba(56,225,255,0.15)]"
-                    : "bg-slate-900/60 border-white/10 hover:border-white/20"
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className={`w-5 h-5 rounded-full border flex items-center justify-center mt-0.5 shrink-0 ${
-                      preferredMfaMethod === "APP" ? "border-cyan-400 bg-cyan-400/20" : "border-slate-600"
-                    }`}>
-                      {preferredMfaMethod === "APP" && (
-                        <div className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-white">Sentinel Mobile Authenticator (App / TOTP)</div>
-                      <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                        Rolling 30-second codes and out-of-band push number match challenges on your paired smartphone.
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono text-cyan-400 uppercase tracking-wider shrink-0 bg-cyan-950/60 px-1.5 py-0.5 rounded border border-cyan-800/40">
-                    Recommended
-                  </span>
-                </div>
-              </div>
-
-              {/* Option 2: Email OTP */}
-              <div
-                onClick={() => handleSaveMfaPreference("EMAIL")}
-                className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
-                  preferredMfaMethod === "EMAIL"
-                    ? "bg-cyan-500/10 border-cyan-500/60 shadow-[0_0_15px_rgba(56,225,255,0.15)]"
-                    : "bg-slate-900/60 border-white/10 hover:border-white/20"
-                }`}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
-                    <div className={`w-5 h-5 rounded-full border flex items-center justify-center mt-0.5 shrink-0 ${
-                      preferredMfaMethod === "EMAIL" ? "border-cyan-400 bg-cyan-400/20" : "border-slate-600"
-                    }`}>
-                      {preferredMfaMethod === "EMAIL" && (
-                        <div className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold text-white">Email Verification Code (Email OTP)</div>
-                      <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                        Dispatches a single-use 6-digit verification code to <span className="text-slate-300 font-mono">{user?.email}</span> each time you sign in.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
-              <button
-                type="button"
-                onClick={() => setMfaMethodModalOpen(false)}
-                className="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-medium transition-colors cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -3580,7 +3371,7 @@ export default function DashboardPage() {
                         </div>
                         <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-400 font-mono flex-wrap">
                           <span>IP: {s.clientIp || "Direct Gateway"}</span>
-                          <span>â€¢</span>
+                          <span>&bull;</span>
                           <span>Origin: {s.clientOrigin || "Sentinel Portal"}</span>
                         </div>
                         <p className="text-[10px] text-slate-400 mt-0.5">
@@ -3848,13 +3639,13 @@ export default function DashboardPage() {
                       <span>Resource: {log.targetResource || "IAM Portal"}</span>
                       {log.ipAddress && (
                         <>
-                          <span>â€¢</span>
+                          <span>&bull;</span>
                           <span>IP: {log.ipAddress}</span>
                         </>
                       )}
                       {log.userAgent && (
                         <>
-                          <span>â€¢</span>
+                          <span>&bull;</span>
                           <span className="truncate max-w-[200px]" title={log.userAgent}>
                             {log.userAgent}
                           </span>
@@ -4128,11 +3919,11 @@ export default function DashboardPage() {
                   <div className="pt-2 flex flex-col gap-2">
                     {isExtensionInstalled ? (
                       <>
-                        {extensionVersion && extensionVersion !== "1.1.1" && (
+                        {extensionVersion && extensionVersion !== "1.2.0" && (
                           <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/30 text-[11px] text-amber-200 flex items-center justify-between gap-2">
                             <span>
                               Extension <strong className="font-mono">v{extensionVersion}</strong> detected. Update to{" "}
-                              <strong className="font-mono">v1.1.1</strong> for working autofill.
+                              <strong className="font-mono">v1.2.0</strong> for working autofill.
                             </span>
                             <button
                               type="button"
@@ -4156,6 +3947,7 @@ export default function DashboardPage() {
                                 detail: {
                                   isLoggedIn: Boolean(stored?.user || user),
                                   user: stored?.user || user || null,
+                                  token: stored?.token,
                                 },
                               })
                             );
@@ -4173,7 +3965,7 @@ export default function DashboardPage() {
                                 setVaultAutofillError(
                                   reason === "NOT_LOGGED_IN"
                                     ? "Extension session wasn't synced. Reload the extension or use Copy Password & Open below."
-                                    : "Autofill bridge couldn't launch this tab automatically. Reload extension v1.1.1 or use Copy Password & Open."
+                                    : "Autofill bridge couldn't launch this tab automatically. Reload extension v1.2.0 or use Copy Password & Open."
                                 );
                               }
                             };
@@ -4195,7 +3987,7 @@ export default function DashboardPage() {
                                 window.removeEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onResult);
                                 setVaultAutofillDispatched(false);
                                 setVaultAutofillError(
-                                  "Your loaded extension did not respond (v1.1.0 is outdated). Download & reload v1.1.1 from Setup Guide, or click Copy Password & Open."
+                                  "Your loaded extension did not respond. Download & reload v1.2.0 from Setup Guide, or click Copy Password & Open."
                                 );
                               }
                             }, 1500);
@@ -4547,7 +4339,7 @@ export default function DashboardPage() {
             <div className="mt-4 p-3 rounded-xl bg-slate-900/60 border border-white/10 text-[11px] text-slate-400 space-y-1">
               <div className="font-semibold text-slate-200">Zero-Trust Memory Quarantine</div>
               <p>
-                The extension does not store passwords in local storage or cookies. It holds credentials ephemerally in RAM only after your mobile push 2-digit number match is verified, and immediately zeroes memory upon field injection or within 60 seconds.
+                The extension does not store passwords in local storage or cookies. It holds credentials ephemerally in RAM only after your Sentinel Mobile push approval is verified, and immediately zeroes memory upon field injection or within 60 seconds.
               </p>
             </div>
 
@@ -4560,183 +4352,6 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setShowExtensionGuideModal(false)}
                 className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Sidebar Navigation Customizer Modal */}
-      {navCustomizerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="relative w-full max-w-lg rounded-2xl bg-slate-950 border border-white/10 p-6 shadow-2xl text-white">
-            <div className="flex items-start justify-between pb-4 border-b border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-white">Customize Sidebar Navigation</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Configure personalized workspace navigation view and role presets</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNavCustomizerOpen(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 cursor-pointer"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Account Role Presets */}
-            <div className="mt-4">
-              <label className="text-[11px] font-semibold text-slate-300 uppercase tracking-wider block mb-2">
-                Quick Role Presets:
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateSidebarPrefs({
-                      applications: true,
-                      userDirectory: isAdmin,
-                      auditLogs: isAdmin,
-                      apiDocs: !isEnterpriseEmployee,
-                      connectService: !isEnterpriseEmployee,
-                      mobileMfa: true,
-                      downloadApp: true,
-                      planBilling: isAdmin,
-                      termsAgreements: true,
-                    });
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 transition-colors cursor-pointer text-center"
-                >
-                  IT Admin View
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateSidebarPrefs({
-                      applications: true,
-                      userDirectory: false,
-                      auditLogs: false,
-                      apiDocs: !isEnterpriseEmployee,
-                      connectService: !isEnterpriseEmployee,
-                      mobileMfa: true,
-                      downloadApp: true,
-                      planBilling: false,
-                      termsAgreements: true,
-                    });
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 transition-colors cursor-pointer text-center"
-                >
-                  Collaborator
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    updateSidebarPrefs({
-                      applications: true,
-                      userDirectory: false,
-                      auditLogs: false,
-                      apiDocs: false,
-                      connectService: false,
-                      mobileMfa: true,
-                      downloadApp: true,
-                      planBilling: false,
-                      termsAgreements: true,
-                    });
-                  }}
-                  className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 transition-colors cursor-pointer text-center"
-                >
-                  Employee View
-                </button>
-              </div>
-            </div>
-
-            {/* Toggle Checklist */}
-            <div className="mt-5 space-y-2.5 max-h-[48vh] overflow-y-auto pr-1">
-              {[
-                { key: "applications" as const, label: "Applications (Launchpad)", desc: "SSO Application dashboard & assigned services", disabled: false },
-                { key: "userDirectory" as const, label: "User Directory", desc: "Employee directory and identity provisioning", disabled: !isAdmin, restrictionText: "Requires Admin Role" },
-                { key: "auditLogs" as const, label: "Audit Logs", desc: "Real-time compliance activity feed", disabled: !isAdmin, restrictionText: "Requires Admin Role" },
-                { key: "apiDocs" as const, label: "Developer API & Docs", desc: "Identity Gateway protocols and code samples", disabled: isEnterpriseEmployee, restrictionText: "Restricted by Policy" },
-                { key: "connectService" as const, label: "Connect Service", desc: "Integrate custom SaaS and OAuth services", disabled: isEnterpriseEmployee, restrictionText: "Restricted by Policy" },
-                { key: "mobileMfa" as const, label: "Pair Mobile 2FA", desc: "Sentinel Authenticator key pairing", disabled: false },
-                { key: "downloadApp" as const, label: "Download Mobile App", desc: "Mobile Authenticator APK download link", disabled: false },
-                { key: "planBilling" as const, label: "Subscription & Billing", desc: "Enterprise plan upgrade & billing invoices", disabled: !isAdmin, restrictionText: "Requires Admin Role" },
-                { key: "termsAgreements" as const, label: "Terms & Agreements", desc: "Compliance terms and privacy policies", disabled: false },
-              ].map((item) => (
-                <div
-                  key={item.key}
-                  className={`flex items-center justify-between p-3 rounded-xl border transition-colors ${
-                    item.disabled
-                      ? "bg-slate-900/20 border-white/5 opacity-50"
-                      : "bg-slate-900/60 border-white/10 hover:border-cyan-500/30"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-white">{item.label}</span>
-                      {item.disabled && item.restrictionText && (
-                        <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300">
-                          {item.restrictionText}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-0.5">{item.desc}</p>
-                  </div>
-
-                  <input
-                    type="checkbox"
-                    checked={item.disabled ? false : Boolean(sidebarPrefs[item.key])}
-                    disabled={item.disabled}
-                    onChange={(e) => {
-                      updateSidebarPrefs({
-                        ...sidebarPrefs,
-                        [item.key]: e.target.checked,
-                      });
-                    }}
-                    className="w-4 h-4 rounded border-white/20 bg-slate-950 text-cyan-500 focus:ring-0 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed"
-                  />
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-5 pt-3 border-t border-white/10 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  const defaultPrefs: SidebarPreferences = {
-                    applications: true,
-                    userDirectory: isAdmin,
-                    auditLogs: isAdmin,
-                    apiDocs: !isEnterpriseEmployee,
-                    connectService: !isEnterpriseEmployee,
-                    mobileMfa: true,
-                    downloadApp: true,
-                    planBilling: isAdmin,
-                    termsAgreements: true,
-                  };
-                  updateSidebarPrefs(defaultPrefs);
-                }}
-                className="text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
-              >
-                Reset to Defaults
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setNavCustomizerOpen(false)}
-                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
               >
                 Done
               </button>

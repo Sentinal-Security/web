@@ -57,9 +57,9 @@ def get_sentinel_login_url(client_id: str, callback_url: str, app_name: str) -> 
   {
     title: "2. Dual-Choice MFA Challenge",
     badge: "POSSESSION FACTOR",
-    subtitle: "Real-time push approval with number matching or manual TOTP",
+    subtitle: "Real-time YES / NO push approval or manual TOTP",
     description:
-      "When MFA is enabled, Sentinel pauses access and presents two options: an in-app push approval matching a 2-digit number (e.g. [ 42 ]) to eliminate push fatigue, or an RFC 6238 6-digit TOTP code from the mobile authenticator.",
+      "When MFA is enabled, Sentinel pauses access and presents two options: an out-of-band push approval prompt (YES / NO) on the paired Sentinel Authenticator app, or an RFC 6238 6-digit TOTP code.",
     endpoint: "POST /api/mfa/challenge/initiate & POST /api/mfa/challenge/respond",
     benefit: "Guards against session hijacking and credential stuffing with hardware-bound possession.",
     codeSnippets: {

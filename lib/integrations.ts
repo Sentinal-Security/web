@@ -127,7 +127,7 @@ export const VAULT_PRESETS: VaultPreset[] = [
     category: "Social Network",
     iconType: "facebook",
     loginUrl: "https://www.facebook.com/login",
-    description: "Store personal or business Facebook credentials. Unlocked upon Sentinel Mobile number match approval.",
+    description: "Store personal or business Facebook credentials. Unlocked upon Sentinel Mobile YES / NO push approval.",
     placeholderUser: "name@example.com or phone number",
   },
   {

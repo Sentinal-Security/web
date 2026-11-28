@@ -13,8 +13,8 @@ export default function FeaturesPage() {
         "Seamless combination of RFC 6238 Time-based One-Time Password (TOTP) cycles and out-of-band mobile push authorization.",
       bullets: [
         "RFC 6238 TOTP algorithm synchronized to 30-second HMAC-SHA1 cycles",
-        "Out-of-band Push Challenges displaying 2-digit random match codes to prevent prompt fatigue",
-        "Persistent Base32 secret storage in local mobile AsyncStorage on paired Android devices",
+        "Out-of-band Push Challenges requiring explicit YES / NO approval on the paired mobile device",
+        "Persistent Base32 secret storage in local encrypted storage on paired Android devices",
         "QR Code onboarding via standard otpauth:// URI specification",
       ],
       icon: (
@@ -179,9 +179,9 @@ export default function FeaturesPage() {
             </div>
             <div className="p-4 rounded-xl bg-slate-950 border border-white/10">
               <span className="text-cyan-400 font-mono text-xs font-bold">04 / Push Challenge</span>
-              <h4 className="text-sm font-semibold text-white mt-1">Out-of-band Match</h4>
+              <h4 className="text-sm font-semibold text-white mt-1">Out-of-band Approval</h4>
               <p className="text-xs text-slate-400 mt-1">
-                Web displays 2-digit match code; mobile app verifies number tap.
+                Web awaits push authorization; mobile app prompts YES / NO tap.
               </p>
             </div>
             <div className="p-4 rounded-xl bg-slate-950 border border-white/10">

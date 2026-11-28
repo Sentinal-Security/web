@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { resendVerification } from "@/lib/api";
 import Footer from "@/app/partials/footer";
@@ -11,7 +10,6 @@ import { PasswordToggleAdornment } from "@/components/PasswordToggleAdornment";
 import { DemoCaptcha } from "@/components/DemoCaptcha";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const { register, loading, error, setError } = useAuth();
 
   const [fullName, setFullName] = useState("");
@@ -25,7 +23,6 @@ export default function RegisterPage() {
   const [agreed, setAgreed] = useState(false);
   const [captchaVerified, setCaptchaVerified] = useState(false);
   const [validationError, setValidationError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
   const [activationPending, setActivationPending] = useState<{ email: string } | null>(null);
   const [resending, setResending] = useState(false);
   const [resendStatus, setResendStatus] = useState("");
@@ -117,20 +114,6 @@ export default function RegisterPage() {
     }
   };
 
-  const handleSocialAuth = (provider: "Google" | "Apple" | "Microsoft") => {
-    const providerEmail =
-      provider === "Google"
-        ? "new.user@gmail.com"
-        : provider === "Apple"
-        ? "new.user@privaterelay.appleid.com"
-        : "new.user@outlook.com";
-
-    setSuccessMessage(`${provider} Identity Verified. Preparing sandbox profile...`);
-    setTimeout(() => {
-      router.push(`/login?ssoEmail=${encodeURIComponent(providerEmail)}`);
-    }, 1200);
-  };
-
   return (
     <div className="min-h-screen bg-[#030712] text-white flex flex-col justify-between selection:bg-cyan-400 selection:text-black font-sans antialiased">
       {/* Top Navigation Bar */}
@@ -192,12 +175,18 @@ export default function RegisterPage() {
 
               {/* Vertical Stepper Container */}
               <div className="w-full max-w-md xl:max-w-lg mx-auto flex flex-col items-center relative z-10">
-                {/* Step 1 Pill (Active) */}
-                <div className="w-full rounded-2xl p-3.5 sm:p-4 flex items-center bg-white text-slate-900 shadow-xl shadow-black/20">
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 mr-4 bg-black text-white">
-                    1
+                {/* Step 1 Pill */}
+                <div className={`w-full rounded-2xl p-3.5 sm:p-4 flex items-center transition-all ${
+                  !activationPending
+                    ? "bg-white text-slate-900 shadow-xl shadow-black/20"
+                    : "bg-[#0f172a]/70 border border-emerald-500/40 text-emerald-300"
+                }`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 mr-4 ${
+                    !activationPending ? "bg-black text-white" : "bg-emerald-500 text-slate-950"
+                  }`}>
+                    {!activationPending ? "1" : "OK"}
                   </div>
-                  <span className="text-sm font-bold text-slate-900">
+                  <span className={`text-sm font-bold ${!activationPending ? "text-slate-900" : "text-emerald-300"}`}>
                     Sign up your account
                   </span>
                 </div>
@@ -205,12 +194,18 @@ export default function RegisterPage() {
                 {/* Vertical Center Connector Line from 1 to 2 */}
                 <div className="w-[1.5px] h-6 bg-blue-300/30 my-1"></div>
 
-                {/* Step 2 Pill (Inactive) */}
-                <div className="w-full rounded-2xl p-3.5 sm:p-4 flex items-center bg-[#0f172a]/70 border border-slate-700/50 text-slate-300">
-                  <div className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 mr-4 bg-white text-slate-950">
+                {/* Step 2 Pill */}
+                <div className={`w-full rounded-2xl p-3.5 sm:p-4 flex items-center transition-all ${
+                  activationPending
+                    ? "bg-white text-slate-900 shadow-xl shadow-black/20"
+                    : "bg-[#0f172a]/70 border border-slate-700/50 text-slate-300"
+                }`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 mr-4 ${
+                    activationPending ? "bg-black text-white" : "bg-white text-slate-950"
+                  }`}>
                     2
                   </div>
-                  <span className="text-sm font-medium text-slate-300">
+                  <span className={`text-sm font-medium ${activationPending ? "text-slate-900 font-bold" : "text-slate-300"}`}>
                     Verify your account
                   </span>
                 </div>
@@ -346,17 +341,6 @@ export default function RegisterPage() {
                 })()
               )}
 
-              {/* Alert: Success Message */}
-              {successMessage && (
-                <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
-                  <svg className="w-4 h-4 shrink-0 text-emerald-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                  </svg>
-                  <span>{successMessage}</span>
-                </div>
-              )}
-
-
               {/* Account Persona Selector */}
               <div className="mb-5">
                 <label className="block text-xs font-medium text-slate-300 mb-2">
@@ -448,33 +432,7 @@ export default function RegisterPage() {
                     Tenant isolation boundary: you will only manage users within this company workspace.
                   </p>
                 </div>
-              ) : (
-                <div className="mb-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <label className="block text-xs font-medium text-slate-300">
-                      Workspace Tag <span className="text-slate-500">(Optional)</span>
-                    </label>
-                  </div>
-                  <div className="relative flex items-center bg-[#131926] border border-slate-700/60 rounded-xl px-4 py-3.5 focus-within:border-purple-400 focus-within:ring-1 focus-within:ring-purple-400 transition-all">
-                    <svg className="w-5 h-5 text-slate-400 mr-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    <input
-                      type="text"
-                      value={company}
-                      onChange={(e) => {
-                        setCompany(e.target.value);
-                        setCompanyManual(true);
-                      }}
-                      placeholder="Defaults to Personal"
-                      className="w-full bg-transparent border-none outline-none text-white text-sm placeholder-slate-500"
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-1.5">
-                    Personal workspace tag for client identity profile displays.
-                  </p>
-                </div>
-              )}
+              ) : null}
 
               {/* Full Name Input Field */}
               <div className="mb-4">
@@ -528,7 +486,7 @@ export default function RegisterPage() {
                     type="email"
                     value={email}
                     onChange={(e) => handleEmailChange(e.target.value)}
-                    placeholder="Enter your email (e.g. ractopen-companynamexx@proton.me)"
+                    placeholder="Enter your email (e.g. alex@company.com)"
                     className="w-full bg-transparent border-none outline-none text-white text-sm placeholder-slate-500"
                   />
                 </div>
@@ -635,72 +593,6 @@ export default function RegisterPage() {
                 )}
               </button>
             </form>
-
-              {/* Divider: or sign up with */}
-              <div className="relative flex py-5 items-center">
-                <div className="flex-grow border-t border-slate-800"></div>
-                <span className="flex-shrink mx-4 text-xs text-slate-400 font-normal">
-                  or sign up with
-                </span>
-                <div className="flex-grow border-t border-slate-800"></div>
-              </div>
-
-              {/* 3 OAuth Identity Provider Buttons */}
-              <div className="space-y-3">
-                {/* Google Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSocialAuth("Google")}
-                  className="w-full py-3 px-4 bg-[#1e2538] hover:bg-[#252e45] active:scale-[0.99] border border-slate-700/40 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-3 transition-all cursor-pointer"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                    <path
-                      fill="#4285F4"
-                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.28 14.27a7.18 7.18 0 0 1 0-4.54V6.58H1.25a11.96 11.96 0 0 0 0 10.84l4.03-3.15z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                    />
-                  </svg>
-                  <span>Continue with Google</span>
-                </button>
-
-                {/* Apple Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSocialAuth("Apple")}
-                  className="w-full py-3 px-4 bg-[#1e2538] hover:bg-[#252e45] active:scale-[0.99] border border-slate-700/40 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-3 transition-all cursor-pointer"
-                >
-                  <svg className="w-4 h-4 shrink-0 fill-current text-white" viewBox="0 0 24 24">
-                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.8c.61-.75 1.04-1.8 1.01-2.8-.96.04-2.06.66-2.7 1.41-.56.65-.99 1.7-.93 2.7.97.08 2.01-.56 2.62-1.31z" />
-                  </svg>
-                  <span>Continue with Apple</span>
-                </button>
-
-                {/* Microsoft Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSocialAuth("Microsoft")}
-                  className="w-full py-3 px-4 bg-[#1e2538] hover:bg-[#252e45] active:scale-[0.99] border border-slate-700/40 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-3 transition-all cursor-pointer"
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                    <path fill="#f25022" d="M1 1h10v10H1z" />
-                    <path fill="#7fba00" d="M13 1h10v10H13z" />
-                    <path fill="#00a4ef" d="M1 13h10v10H1z" />
-                    <path fill="#ffb900" d="M13 13h10v10H13z" />
-                  </svg>
-                  <span>Continue with Microsoft</span>
-                </button>
-              </div>
 
               {/* Login link & Standard user guidance */}
               <div className="mt-6 text-center space-y-2">

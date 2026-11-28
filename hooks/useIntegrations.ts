@@ -90,7 +90,6 @@ export function useIntegrations(userId?: number) {
       const template = BOILERPLATE_TEMPLATES.find((t) => t.id === templateId);
       if (!template) return false;
 
-      // Optimistic or backend creation
       if (userId) {
         const created = await createUserService({
           userId,
@@ -112,37 +111,9 @@ export function useIntegrations(userId?: number) {
           });
           return true;
         }
+        return false;
       }
-
-      // Local fallback
-      const newApp: AppIntegration = {
-        id: `local-${template.id}`,
-        name: template.name,
-        category: template.category,
-        logo: template.logo,
-        iconType: template.iconType,
-        status: "Active",
-        statusColor: "bg-emerald-400",
-        type: template.type,
-        isBoilerplate: true,
-        loginUrl: template.loginUrl,
-        clientId: template.mockClientId,
-        metrics: {
-          lastLogin: `Today, ${formatCurrentTime()}`,
-          lastActive: "Active now",
-          totalLogins: 1,
-          activeSessions: 1,
-          latencyMs: 32,
-          mfaRequired: true,
-        },
-      };
-
-      setApps((prev) => {
-        const updated = [newApp, ...prev];
-        saveStoredIntegrations(updated, userId);
-        return updated;
-      });
-      return true;
+      return false;
     },
     [userId]
   );
@@ -174,39 +145,9 @@ export function useIntegrations(userId?: number) {
           });
           return true;
         }
+        return false;
       }
-
-      // Local fallback
-      const localId = `custom-${Date.now()}`;
-      const newApp: AppIntegration = {
-        id: localId,
-        name: payload.name.trim(),
-        category: payload.category.trim() || (payload.type === "vault" ? "Credential Vault" : "Enterprise Service"),
-        iconType: (payload.iconType as any) || "custom",
-        status: "Active",
-        statusColor: "bg-cyan-400",
-        type: payload.type,
-        isCustom: true,
-        loginUrl: payload.loginUrl.trim(),
-        clientId: payload.clientId?.trim(),
-        isVault: payload.type === "vault",
-        vaultUsername: payload.vaultUsername?.trim(),
-        metrics: {
-          lastLogin: `Today, ${formatCurrentTime()}`,
-          lastActive: "Active now",
-          totalLogins: 1,
-          activeSessions: 1,
-          latencyMs: 38,
-          mfaRequired: payload.mfaRequired,
-        },
-      };
-
-      setApps((prev) => {
-        const updated = [newApp, ...prev];
-        saveStoredIntegrations(updated, userId);
-        return updated;
-      });
-      return true;
+      return false;
     },
     [userId]
   );

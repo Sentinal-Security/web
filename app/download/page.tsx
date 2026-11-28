@@ -11,7 +11,7 @@ export default function DownloadsPage() {
   const downloadUrl = "https://backend-pi68.onrender.com/api/builds/download";
   const fileSize = "52.1 MB";
   const version = "1.0.2";
-  const architecture = "ARM64-v8a (Android 15+)";
+  const architecture = "ARM64-v8a (Android 7.0+ / API 24)";
 
   useEffect(() => {
     fetch("https://backend-pi68.onrender.com/api/builds?password=seanisbtter")
@@ -64,7 +64,7 @@ export default function DownloadsPage() {
 
           <p className="text-sm sm:text-base text-slate-400 mt-4 max-w-2xl mx-auto leading-relaxed">
             Enterprise out-of-band possession factor verification and RFC 6238 TOTP authentication engine.
-            Seamlessly approves two-factor logins with number-matching push challenges and biometric device protection.
+            Seamlessly approves two-factor logins with YES / NO push challenges and biometric device protection.
           </p>
         </div>
 
@@ -110,7 +110,7 @@ export default function DownloadsPage() {
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-center">
                   <div className="text-[10px] uppercase font-bold text-slate-400">Target OS</div>
-                  <div className="text-xs sm:text-sm font-semibold text-slate-200 mt-0.5">Android 15+</div>
+                  <div className="text-xs sm:text-sm font-semibold text-slate-200 mt-0.5">Android 7.0+</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 text-center">
                   <div className="text-[10px] uppercase font-bold text-slate-400">Security</div>
@@ -171,7 +171,7 @@ export default function DownloadsPage() {
                   Download the Package
                 </h4>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Click the download button above to save the 42 MB <code className="text-cyan-300 font-mono">.apk</code> installation bundle to your Android device or testing emulator.
+                  Click the download button above to save the {fileSize} <code className="text-cyan-300 font-mono">.apk</code> installation bundle to your Android device or testing emulator.
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-slate-800 text-[11px] text-slate-400">
@@ -193,7 +193,7 @@ export default function DownloadsPage() {
                 </p>
               </div>
               <div className="mt-5 pt-3 border-t border-slate-800 text-[11px] text-slate-400">
-                Requires Android 10 or Higher
+                Requires Android 7.0 or Higher
               </div>
             </div>
 
@@ -235,8 +235,8 @@ export default function DownloadsPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
               </svg>
             </div>
-            <h5 className="text-sm font-bold text-white">Number Matching</h5>
-            <p className="text-xs text-slate-400 mt-1">Eliminates MFA fatigue attacks by requiring confirmation of the 2-digit browser number.</p>
+            <h5 className="text-sm font-bold text-white">Push Approval (YES / NO)</h5>
+            <p className="text-xs text-slate-400 mt-1">Approve or deny incoming sign-in requests directly from your paired device with biometric confirmation.</p>
           </div>
 
           <div className="p-5 rounded-2xl bg-slate-900/40 border border-slate-800 text-left">
