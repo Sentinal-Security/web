@@ -33,15 +33,6 @@ export function useAuth() {
       const res = await loginUser(data);
       if (!res.success) {
         setError(res.message);
-      } else if (res.userId && !res.mfaEnabled && !res.mfaRequired) {
-        // If MFA is not required/enabled, establish session immediately
-        saveSession({
-          userId: res.userId,
-          email: res.email || data.email,
-          fullName: res.fullName || "",
-          role: (res.role as any) || "USER",
-          mfaEnabled: false,
-        });
       }
       return res;
     } catch (err: unknown) {

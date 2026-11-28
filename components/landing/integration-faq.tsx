@@ -36,7 +36,7 @@ const FAQ_ITEMS: FaqItem[] = [
     category: "Multi-Factor Authentication",
     question: "What MFA options are available for enterprise employees?",
     answer:
-      "Sentinel provides dual-choice verification: (1) Push Notification / Number Matching on the Sentinel Authenticator mobile app to stop push fatigue attacks, and (2) RFC 6238 standard 6-digit TOTP passcodes generated every 30 seconds. Users can switch between methods with a single click.",
+      "Sentinel provides dual-choice verification: (1) Push Notification approval (YES / NO) on the Sentinel Authenticator mobile app, and (2) RFC 6238 standard 6-digit TOTP passcodes generated every 30 seconds. Users can switch between methods with a single click.",
     linkText: "Get Android Authenticator App",
     linkHref: "/download",
   },

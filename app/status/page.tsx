@@ -43,6 +43,25 @@ export default function StatusPage() {
 
   const isInitialLoading = !telemetry && loading;
   const isAllOperational = telemetry?.status === "OPERATIONAL";
+  const getSubsystemStatus = (idMatch: string, fallbackStatus?: string) => {
+    const matched = telemetry?.subsystems?.find(
+      (s) => s.id?.toLowerCase().includes(idMatch) || s.name?.toLowerCase().includes(idMatch)
+    );
+    const raw = (matched?.status || fallbackStatus || (telemetry ? telemetry.status : loading ? "CHECKING" : "UNAVAILABLE")).toUpperCase();
+    const ok = raw === "OPERATIONAL" || raw === "CONNECTED" || raw === "UP";
+    return {
+      label: raw,
+      badgeClass: ok
+        ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+        : raw === "CHECKING"
+        ? "bg-cyan-500/10 text-cyan-300 border border-cyan-500/30"
+        : "bg-red-500/10 text-red-400 border border-red-500/30",
+    };
+  };
+  const gatewayBadge = getSubsystemStatus("gateway", telemetry?.gateway?.status);
+  const dbBadge = getSubsystemStatus("database", telemetry?.database?.pingMs === -1 ? "DISCONNECTED" : telemetry?.database?.status);
+  const mfaBadge = getSubsystemStatus("mfa");
+  const mailBadge = getSubsystemStatus("mail");
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-cyan-500 selection:text-slate-950 font-sans">
@@ -127,7 +146,11 @@ export default function StatusPage() {
                       : "Service Experiencing Performance Degradation"}
                 </h1>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Identity federation, MFA challenges, session vaults, and OIDC discovery services are running normally.
+                  {isAllOperational
+                    ? "Identity federation, MFA challenges, session vaults, and OIDC discovery services are running normally."
+                    : isInitialLoading
+                    ? "Querying gateway and database health endpoints..."
+                    : "Review subsystem telemetry below for Gateway or Database connectivity details."}
                 </p>
               </div>
             </div>
@@ -168,8 +191,8 @@ export default function StatusPage() {
                     <p className="text-[11px] text-slate-400">Spring Boot REST API • Render Platform</p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase">
-                  Operational
+                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${gatewayBadge.badgeClass}`}>
+                  {gatewayBadge.label}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/5 text-[11px] font-mono">
@@ -202,12 +225,8 @@ export default function StatusPage() {
                     <p className="text-[11px] text-slate-400">Session Pooler IPv4 • SSL Enforced</p>
                   </div>
                 </div>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                  telemetry?.database?.pingMs !== -1
-                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                    : "bg-red-500/10 text-red-400 border border-red-500/30"
-                }`}>
-                  {telemetry?.database?.status || "Connected"}
+                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${dbBadge.badgeClass}`}>
+                  {dbBadge.label}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-white/5 text-[11px] font-mono">
@@ -216,7 +235,7 @@ export default function StatusPage() {
                   <span className="text-emerald-400 font-bold">
                     {telemetry?.database?.pingMs !== undefined && telemetry?.database?.pingMs !== -1
                       ? `${telemetry.database.pingMs}ms`
-                      : "Operational"}
+                      : "Unavailable"}
                   </span>
                 </div>
                 <div>
@@ -240,12 +259,12 @@ export default function StatusPage() {
                     <p className="text-[11px] text-slate-400">RFC 6238 TOTP • Push Channel Orchestration</p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase">
-                  Operational
+                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${mfaBadge.badgeClass}`}>
+                  {mfaBadge.label}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">
-                Hardware Keystore integration (Android TEE) and biometric tri-factor authorization operational.
+                Hardware Keystore integration (Android KeyStore / iOS Keychain) and biometric push authorization operational.
               </p>
             </div>
 
@@ -260,11 +279,11 @@ export default function StatusPage() {
                   </div>
                   <div>
                     <h3 className="text-sm font-semibold text-white">Transactional Mail Gateway</h3>
-                    <p className="text-[11px] text-slate-400">Resend API • Account Verification &amp; Alerts</p>
+                    <p className="text-[11px] text-slate-400">Transactional Email Gateway • Account Verification &amp; Alerts</p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 uppercase">
-                  Operational
+                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${mailBadge.badgeClass}`}>
+                  {mailBadge.label}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">
@@ -274,33 +293,38 @@ export default function StatusPage() {
           </div>
         </section>
 
-        {/* 90-Day System Uptime Reliability Track */}
+        {/* Live Telemetry Summary */}
         <section className="p-5 rounded-2xl bg-slate-900/60 border border-white/10 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold text-white">System Reliability Track (Past 90 Days)</h2>
-              <p className="text-[11px] text-slate-400 mt-0.5">Automated heartbeat polling executed every 14 minutes via Render Keep-Alive cron.</p>
+              <h2 className="text-sm font-bold text-white">Live Gateway Probe Summary</h2>
+              <p className="text-[11px] text-slate-400 mt-0.5">Real-time health metrics reported by the active Spring Boot API instance.</p>
             </div>
             <div className="text-right">
-              <span className="text-sm font-mono font-bold text-emerald-400">99.98%</span>
-              <span className="text-[10px] text-slate-500 block">Uptime SLA</span>
+              <span className={`text-sm font-mono font-bold ${isAllOperational ? "text-emerald-400" : "text-amber-400"}`}>
+                {telemetry?.status || (loading ? "CHECKING" : "UNAVAILABLE")}
+              </span>
+              <span className="text-[10px] text-slate-500 block">Current Status</span>
             </div>
           </div>
 
-          {/* Simulated 90-day segments bar */}
-          <div className="flex items-center gap-1 h-7 w-full overflow-hidden pt-1">
-            {Array.from({ length: 60 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-full flex-1 rounded-sm bg-emerald-500 hover:bg-emerald-400 transition-colors cursor-pointer"
-                title={`Day -${60 - idx}: 100% Operational (0 incidents)`}
-              />
-            ))}
-          </div>
-          <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono">
-            <span>60 days ago</span>
-            <span>100% Operational</span>
-            <span>Today</span>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs font-mono">
+            <div className="p-3 rounded-xl bg-slate-950/60 border border-white/5">
+              <span className="text-[10px] text-slate-500 block uppercase">Gateway Version</span>
+              <span className="text-slate-200">{telemetry?.gateway?.version || "Unknown"}</span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-950/60 border border-white/5">
+              <span className="text-[10px] text-slate-500 block uppercase">Database Ping</span>
+              <span className="text-emerald-400">
+                {telemetry?.database?.pingMs !== undefined && telemetry?.database?.pingMs !== -1
+                  ? `${telemetry.database.pingMs} ms`
+                  : "Unavailable"}
+              </span>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-950/60 border border-white/5">
+              <span className="text-[10px] text-slate-500 block uppercase">Last Verified Poll</span>
+              <span className="text-slate-200">{lastRefreshed ? lastRefreshed.toLocaleTimeString() : "Pending"}</span>
+            </div>
           </div>
         </section>
 

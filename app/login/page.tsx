@@ -13,6 +13,7 @@ import {
   initiateMfaChallenge,
   launchUserService,
   loginWithGoogle,
+  logoutSession,
   resendVerification,
   sendEmailOtp,
   validateSsoSession,
@@ -20,6 +21,7 @@ import {
 import { User } from "@/types/auth";
 import Footer from "@/app/partials/footer";
 import { PasswordToggleAdornment } from "@/components/PasswordToggleAdornment";
+import { DemoCaptcha } from "@/components/DemoCaptcha";
 
 export default function LoginPage() {
   return (
@@ -111,7 +113,12 @@ function LoginPageContent() {
     redirectUri
   );
   const state = searchParams.get("state");
-  const paramEmail = searchParams.get("email") || "";
+  const paramEmail = searchParams.get("email") || searchParams.get("ssoEmail") || "";
+  const rawPostLoginRedirect = searchParams.get("redirect");
+  const postLoginRedirect =
+    rawPostLoginRedirect && rawPostLoginRedirect.startsWith("/") && !rawPostLoginRedirect.startsWith("//")
+      ? rawPostLoginRedirect
+      : "";
   const isExtApprove = searchParams.get("sentinel_ext_approve") === "1";
   const serviceIdParam = searchParams.get("service_id") || searchParams.get("serviceId");
   const isVaultParam = searchParams.get("is_vault") === "1";
@@ -125,16 +132,25 @@ function LoginPageContent() {
 
   useEffect(() => {
     const reason = searchParams.get("reason");
+    const errParam = searchParams.get("error");
     if (reason === "inactivity_timeout") {
       setInactivityNotice(
         "Your IAM session has automatically expired due to 15 minutes of inactivity. Please sign in again to continue."
       );
-      // Clean query parameter from browser address bar so page refreshes don't re-trigger the notice
-      if (typeof window !== "undefined" && window.history?.replaceState) {
-        const url = new URL(window.location.href);
-        url.searchParams.delete("reason");
-        window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : ""));
-      }
+    } else if (errParam === "session_terminated") {
+      setInactivityNotice(
+        "Your session was terminated or expired. Please sign in again to continue."
+      );
+    } else if (errParam === "account_purged") {
+      setInactivityNotice(
+        "Your previous session is no longer valid. Please sign in again."
+      );
+    }
+    if ((reason || errParam) && typeof window !== "undefined" && window.history?.replaceState) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("reason");
+      url.searchParams.delete("error");
+      window.history.replaceState({}, document.title, url.pathname + (url.search ? url.search : ""));
     }
   }, [searchParams]);
 
@@ -273,7 +289,7 @@ function LoginPageContent() {
     userId: number,
     userEmail: string,
     ssoToken?: string,
-    mfaProof?: { challengeId?: number; code?: string }
+    mfaProof?: { challengeId?: number; code?: string; freshSessionToken?: string }
   ) => {
     if (rememberMe && userEmail) {
       try {
@@ -309,6 +325,41 @@ function LoginPageContent() {
             `You don't have permission to open ${appName || "this application"}. Please ask your administrator if you need access.`
         );
         return;
+      }
+    }
+
+    const isExternalHandoff = Boolean(
+      redirectUri || clientId || isExtApprove || serviceIdParam || isVaultParam
+    );
+    if (isExternalHandoff && !mfaProof) {
+      const storedUser = getStoredSession()?.user || existingUser;
+      const requiresStepUpMfa = Boolean(storedUser?.mfaEnabled ?? true);
+
+      if (requiresStepUpMfa) {
+        setCheckingClientAccess(true);
+        const chRes = await initiateMfaChallenge(
+          userId,
+          userEmail,
+          `${appName || "Application"} Login`
+        );
+        setCheckingClientAccess(false);
+
+        if (chRes.success && chRes.data) {
+          setStepUpForExtension(true);
+          setExistingUser(null);
+          setMfaChallenge({
+            required: true,
+            userId,
+            email: userEmail,
+            fullName: storedUser?.fullName,
+            role: storedUser?.role,
+            company: storedUser?.company,
+            challengeId: chRes.data.challengeId,
+            matchCode: chRes.data.matchCode,
+          });
+          setMfaMode(chRes.data.matchCode ? "push" : "totp");
+          return;
+        }
       }
     }
 
@@ -370,40 +421,12 @@ function LoginPageContent() {
       } catch {}
 
       if (resolvedServiceId) {
-        const storedUser = getStoredSession()?.user || existingUser;
-        const requiresStepUpMfa = Boolean(storedUser?.mfaEnabled ?? true) && !mfaProof;
-
-        if (requiresStepUpMfa) {
-          setCheckingClientAccess(true);
-          const chRes = await initiateMfaChallenge(
-            userId,
-            userEmail,
-            `${appName || "Application"} Login`
-          );
-          setCheckingClientAccess(false);
-
-          if (chRes.success && chRes.data) {
-            setStepUpForExtension(true);
-            setExistingUser(null);
-            setMfaChallenge({
-              required: true,
-              userId,
-              email: userEmail,
-              fullName: storedUser?.fullName,
-              role: storedUser?.role,
-              company: storedUser?.company,
-              challengeId: chRes.data.challengeId,
-              matchCode: chRes.data.matchCode,
-            });
-            setMfaMode(chRes.data.matchCode ? "push" : "totp");
-            return;
-          }
-        }
-
         setCheckingClientAccess(true);
         const launchRes = await launchUserService(resolvedServiceId, {
           userId,
-          ...(mfaProof || {}),
+          ssoToken: mfaProof?.freshSessionToken || ssoToken || getStoredSession()?.token,
+          ...(mfaProof?.challengeId ? { challengeId: mfaProof.challengeId } : {}),
+          ...(mfaProof?.code ? { code: mfaProof.code } : {}),
         });
         setCheckingClientAccess(false);
 
@@ -419,10 +442,21 @@ function LoginPageContent() {
         if (isVaultLaunch && launchRes.data?.vaultPassword) {
           setStepUpForExtension(false);
           setMfaChallenge(null);
-          setExtHandoffSuccess({
-            appName: resolvedAppName,
-            destination: resolvedDest,
-          });
+          let vaultHandled = false;
+          const onVaultResult = (ev: Event) => {
+            const detail = (ev as CustomEvent)?.detail;
+            window.removeEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onVaultResult);
+            vaultHandled = true;
+            if (detail?.success) {
+              setExtHandoffSuccess({
+                appName: resolvedAppName,
+                destination: resolvedDest,
+              });
+            } else {
+              setValidationError(detail?.message || "Extension could not inject credentials into the target tab.");
+            }
+          };
+          window.addEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onVaultResult);
           window.dispatchEvent(
             new CustomEvent("SENTINEL_VAULT_LAUNCH", {
               detail: {
@@ -435,6 +469,15 @@ function LoginPageContent() {
               },
             })
           );
+          setTimeout(() => {
+            window.removeEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onVaultResult);
+            if (!vaultHandled) {
+              setExtHandoffSuccess({
+                appName: resolvedAppName,
+                destination: resolvedDest,
+              });
+            }
+          }, 1500);
           return;
         }
 
@@ -483,6 +526,12 @@ function LoginPageContent() {
           window.location.href = targetUrl;
           return;
         }
+      } else if (stepUpForExtension && mfaProof?.code) {
+        const verifyRes = await verifyLogin(userId, userEmail, mfaProof.code);
+        if (!verifyRes.success) {
+          setValidationError(verifyRes.message || "Invalid verification code.");
+          return;
+        }
       }
     }
 
@@ -525,11 +574,12 @@ function LoginPageContent() {
       }
       window.location.href = targetUrl;
     } else {
-      router.push("/dashboard");
+      router.push(postLoginRedirect || "/dashboard");
     }
   };
 
-  const handleLogoutAndSwitch = () => {
+  const handleLogoutAndSwitch = async () => {
+    await logoutSession();
     clearSession();
     setExistingUser(null);
     setClientAccessDenied(null);
@@ -547,6 +597,7 @@ function LoginPageContent() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [captchaVerified, setCaptchaVerified] = useState(false);
   const [validationError, setValidationError] = useState("");
 
   // Restore remembered email on mount if previously saved (unless paramEmail passed)
@@ -656,17 +707,25 @@ function LoginPageContent() {
         if (res.success && res.data) {
           if (res.data.status === "APPROVED") {
             clearInterval(interval);
-            const finalUserId = res.data.userId || mfaChallenge.userId || 1;
+            const finalUserId = res.data.userId || mfaChallenge.userId;
+            if (!finalUserId) {
+              setValidationError("Unable to resolve approved user session. Please sign in again.");
+              return;
+            }
             const finalEmail = res.data.email || mfaChallenge.email || email.trim();
             const resolvedFullName = res.data.fullName || mfaChallenge?.fullName || "";
             const resolvedRole = (res.data.role || mfaChallenge?.role || "USER") as any;
             const resolvedCompany = res.data.company || mfaChallenge?.company || "";
+            const d = res.data as any;
             saveSession({
               userId: finalUserId,
               email: finalEmail,
               fullName: resolvedFullName,
               role: resolvedRole,
               company: resolvedCompany,
+              subscriptionTier: d.subscriptionTier,
+              profilePicture: d.profilePicture,
+              preferredMfaMethod: d.preferredMfaMethod,
               mfaEnabled: true,
               passwordResetRequired: res.data.passwordResetRequired,
             }, res.data.ssoToken);
@@ -708,6 +767,10 @@ function LoginPageContent() {
       setValidationError("Please enter your password.");
       return;
     }
+    if (!captchaVerified) {
+      setValidationError("Please complete the human verification captcha.");
+      return;
+    }
 
     const delayTimer = setTimeout(() => {
       setNetworkWait(true);
@@ -719,16 +782,19 @@ function LoginPageContent() {
         password,
       });
 
-      if (res.success) {
+      if (res.success && res.userId) {
         if (res.mfaEnrollmentRequired) {
           saveSession({
-            userId: res.userId || 1,
+            userId: res.userId,
             email: res.email || email.trim(),
             fullName: res.fullName || "",
             role: (res.role as any) || "USER",
             company: res.company || "",
+            subscriptionTier: res.subscriptionTier,
             mfaEnabled: false,
             passwordResetRequired: res.passwordResetRequired,
+            profilePicture: res.profilePicture,
+            preferredMfaMethod: res.preferredMfaMethod,
           }, res.ssoToken);
           router.push("/dashboard?setup_mfa=required");
           return;
@@ -751,19 +817,22 @@ function LoginPageContent() {
             setEmailOtpNotice(`A 6-digit verification code was dispatched to ${res.email || email.trim()}.`);
             setEmailOtpCooldown(30);
           } else {
-            setMfaMode(res.matchCode ? "push" : "totp");
+            setMfaMode(res.challengeId ? "push" : "totp");
           }
         } else {
           saveSession({
-            userId: res.userId || 1,
+            userId: res.userId,
             email: res.email || email.trim(),
             fullName: res.fullName || "",
             role: (res.role as any) || "USER",
             company: res.company || "",
+            subscriptionTier: res.subscriptionTier,
             mfaEnabled: false,
             passwordResetRequired: res.passwordResetRequired,
+            profilePicture: res.profilePicture,
+            preferredMfaMethod: res.preferredMfaMethod,
           }, res.ssoToken);
-          handleSuccessfulHandoff(res.userId || 1, res.email || email.trim(), res.ssoToken);
+          handleSuccessfulHandoff(res.userId, res.email || email.trim(), res.ssoToken);
         }
       }
     } finally {
@@ -795,12 +864,37 @@ function LoginPageContent() {
 
     try {
       if (stepUpForExtension && mfaChallenge?.userId && mfaChallenge?.email) {
-        await handleSuccessfulHandoff(
+        if (isExtApprove || serviceIdParam || isVaultParam) {
+          await handleSuccessfulHandoff(
+            mfaChallenge.userId,
+            mfaChallenge.email,
+            getStoredSession()?.token,
+            { code: cleanCode }
+          );
+          return;
+        }
+        const res = await verifyLogin(
           mfaChallenge.userId,
           mfaChallenge.email,
-          getStoredSession()?.token,
-          { code: cleanCode }
+          cleanCode
         );
+        if (res.success) {
+          const finalUserId = res.userId || mfaChallenge.userId;
+          const finalEmail = res.email || mfaChallenge.email;
+          saveSession({
+            userId: finalUserId,
+            email: finalEmail,
+            fullName: res.fullName || mfaChallenge.fullName || "",
+            role: (res.role || mfaChallenge.role || "USER") as any,
+            company: res.company || mfaChallenge.company || "",
+            subscriptionTier: res.subscriptionTier,
+            profilePicture: res.profilePicture,
+            preferredMfaMethod: res.preferredMfaMethod,
+            mfaEnabled: true,
+            passwordResetRequired: res.passwordResetRequired,
+          }, res.ssoToken);
+          await handleSuccessfulHandoff(finalUserId, finalEmail, res.ssoToken, { freshSessionToken: res.ssoToken });
+        }
         return;
       }
 
@@ -810,8 +904,8 @@ function LoginPageContent() {
         cleanCode
       );
 
-      if (res.success) {
-        const finalUserId = res.userId || mfaChallenge?.userId || 1;
+      if (res.success && (res.userId || mfaChallenge?.userId)) {
+        const finalUserId = (res.userId || mfaChallenge?.userId)!;
         const finalEmail = res.email || mfaChallenge?.email || email.trim();
         const resolvedFullName = res.fullName || mfaChallenge?.fullName || "";
         const resolvedRole = (res.role || mfaChallenge?.role || "USER") as any;
@@ -822,10 +916,13 @@ function LoginPageContent() {
           fullName: resolvedFullName,
           role: resolvedRole,
           company: resolvedCompany,
+          subscriptionTier: res.subscriptionTier,
+          profilePicture: res.profilePicture,
+          preferredMfaMethod: res.preferredMfaMethod,
           mfaEnabled: true,
           passwordResetRequired: res.passwordResetRequired,
         }, res.ssoToken);
-        handleSuccessfulHandoff(finalUserId, finalEmail, res.ssoToken, { code: cleanCode });
+        handleSuccessfulHandoff(finalUserId, finalEmail, res.ssoToken, { freshSessionToken: res.ssoToken });
       }
     } finally {
       clearTimeout(delayTimer);
@@ -851,8 +948,8 @@ function LoginPageContent() {
         cleanCode
       );
 
-      if (res.success) {
-        const finalUserId = res.userId || mfaChallenge?.userId || 1;
+      if (res.success && (res.userId || mfaChallenge?.userId)) {
+        const finalUserId = (res.userId || mfaChallenge?.userId)!;
         const finalEmail = res.email || mfaChallenge?.email || email.trim();
         const resolvedFullName = res.fullName || mfaChallenge?.fullName || "";
         const resolvedRole = (res.role || mfaChallenge?.role || "USER") as any;
@@ -863,10 +960,13 @@ function LoginPageContent() {
           fullName: resolvedFullName,
           role: resolvedRole,
           company: resolvedCompany,
+          subscriptionTier: res.subscriptionTier,
+          profilePicture: res.profilePicture,
+          preferredMfaMethod: res.preferredMfaMethod,
           mfaEnabled: true,
           passwordResetRequired: res.passwordResetRequired,
         }, res.ssoToken);
-        handleSuccessfulHandoff(finalUserId, finalEmail, res.ssoToken);
+        handleSuccessfulHandoff(finalUserId, finalEmail, res.ssoToken, { freshSessionToken: res.ssoToken });
       }
     } catch {
       setValidationError("Error validating recovery code. Please check your network and try again.");
@@ -880,15 +980,18 @@ function LoginPageContent() {
 
     try {
       const res = await loginWithGoogle(idToken.trim());
-      if (res.success) {
+      if (res.success && res.userId) {
         setGoogleModalOpen(false);
         if (res.mfaEnrollmentRequired) {
           saveSession({
-            userId: res.userId || 1,
+            userId: res.userId,
             email: res.email || "google.user@example.com",
             fullName: res.fullName || "Google User",
             role: (res.role as any) || "USER",
             company: res.company || "",
+            subscriptionTier: res.subscriptionTier,
+            profilePicture: res.profilePicture,
+            preferredMfaMethod: res.preferredMfaMethod,
             mfaEnabled: false,
           }, res.ssoToken);
           router.push("/dashboard?setup_mfa=required");
@@ -905,18 +1008,28 @@ function LoginPageContent() {
             company: res.company,
             challengeId: res.challengeId,
             matchCode: res.matchCode,
+            preferredMfaMethod: res.preferredMfaMethod,
           });
-          setMfaMode(res.matchCode ? "push" : "totp");
+          if (res.preferredMfaMethod === "EMAIL") {
+            setMfaMode("email");
+            setEmailOtpNotice(`A 6-digit verification code was dispatched to ${res.email || "your email"}.`);
+            setEmailOtpCooldown(30);
+          } else {
+            setMfaMode(res.challengeId ? "push" : "totp");
+          }
         } else {
           saveSession({
-            userId: res.userId || 1,
+            userId: res.userId,
             email: res.email || "",
             fullName: res.fullName || "Google User",
             role: (res.role as any) || "USER",
             company: res.company || "",
+            subscriptionTier: res.subscriptionTier,
+            profilePicture: res.profilePicture,
+            preferredMfaMethod: res.preferredMfaMethod,
             mfaEnabled: false,
           }, res.ssoToken);
-          handleSuccessfulHandoff(res.userId || 1, res.email || "", res.ssoToken);
+          handleSuccessfulHandoff(res.userId, res.email || "", res.ssoToken);
         }
       } else {
         setValidationError(res.message || "Google authentication failed.");
@@ -1033,33 +1146,14 @@ function LoginPageContent() {
           <div className="lg:col-span-6 flex justify-center lg:justify-end">
             <div className="w-full max-w-xl xl:max-w-2xl rounded-[32px] sm:rounded-[36px] bg-[#0c1424]/85 border border-white/15 shadow-2xl backdrop-blur-xl p-8 sm:p-10 md:p-12">
               
-              {/* Top Shield Emblem */}
+              {/* Official Sentinel Logo */}
               <div className="flex justify-center mb-3">
-                <svg
-                  className="w-13 h-13 text-[#38e1ff]"
-                  viewBox="0 0 64 64"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  {/* Outer Shield Outline */}
-                  <path
-                    d="M32 4 L50 12 C50 36 32 58 32 58 C32 58 14 36 14 12 Z"
-                    className="stroke-[#38e1ff]"
-                    fill="rgba(56, 225, 255, 0.05)"
-                  />
-                  {/* Visor and Crest Inner Grid */}
-                  <path d="M32 4 V32" />
-                  <path d="M22 18 H42" />
-                  <path d="M20 27 H44" />
-                  <path d="M24 36 H40" />
-                  <path d="M28 44 H36" />
-                  {/* Visor Side Accents */}
-                  <path d="M24 20 L27 34" />
-                  <path d="M40 20 L37 34" />
-                </svg>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/logo.png"
+                  alt="Sentinel Security Logo"
+                  className="w-12 h-12 rounded-xl object-contain"
+                />
               </div>
 
               {extHandoffSuccess ? (
@@ -1243,74 +1337,36 @@ function LoginPageContent() {
                     {redirectUri ? `Sign in with your organization email to access ${appName || "the client application"}` : "Sign in with your corporate email or identity provider"}
                   </p>
 
-              {/* 3 Horizontal Social Buttons: Google, Apple, Microsoft */}
-              <div className="grid grid-cols-3 gap-2.5 mb-5">
-                {/* Google Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSocialAuth("Google")}
-                  className="w-full py-2.5 px-3 bg-[#242c3d]/90 hover:bg-[#2c364b] active:scale-[0.98] border border-slate-700/40 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  title="Sign in with Google"
-                >
-                  <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
-                    <path
-                      fill="#4285F4"
-                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.28 14.27a7.18 7.18 0 0 1 0-4.54V6.58H1.25a11.96 11.96 0 0 0 0 10.84l4.03-3.15z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                    />
-                  </svg>
-                  <span className="text-xs font-semibold text-white">Google</span>
-                </button>
+                  {!mfaChallenge?.required && (
+                    <>
+                      {/* Google SSO Button */}
+                      <div className="mb-5">
+                        <button
+                          type="button"
+                          onClick={() => handleSocialAuth("Google")}
+                          className="w-full py-2.5 px-4 bg-[#242c3d]/90 hover:bg-[#2c364b] active:scale-[0.98] border border-slate-700/40 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer"
+                          title="Sign in with Google"
+                        >
+                          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.66v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.15z" />
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z" />
+                            <path fill="#FBBC05" d="M5.28 14.27a7.18 7.18 0 0 1 0-4.54V6.58H1.25a11.96 11.96 0 0 0 0 10.84l4.03-3.15z" />
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z" />
+                          </svg>
+                          <span className="text-xs font-semibold text-white">Continue with Google</span>
+                        </button>
+                      </div>
 
-                {/* Apple Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSocialAuth("Apple")}
-                  className="w-full py-2.5 px-3 bg-[#242c3d]/90 hover:bg-[#2c364b] active:scale-[0.98] border border-slate-700/40 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  title="Sign in with Apple"
-                >
-                  <svg className="w-3.5 h-3.5 shrink-0 fill-current text-white" viewBox="0 0 24 24">
-                    <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.8c.61-.75 1.04-1.8 1.01-2.8-.96.04-2.06.66-2.7 1.41-.56.65-.99 1.7-.93 2.7.97.08 2.01-.56 2.62-1.31z" />
-                  </svg>
-                  <span className="text-xs font-semibold text-white">Apple</span>
-                </button>
-
-                {/* Microsoft Button */}
-                <button
-                  type="button"
-                  onClick={() => handleSocialAuth("Microsoft")}
-                  className="w-full py-2.5 px-3 bg-[#242c3d]/90 hover:bg-[#2c364b] active:scale-[0.98] border border-slate-700/40 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  title="Sign in with Microsoft"
-                >
-                  <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
-                    <path fill="#f25022" d="M1 1h10v10H1z" />
-                    <path fill="#7fba00" d="M13 1h10v10H13z" />
-                    <path fill="#00a4ef" d="M1 13h10v10H1z" />
-                    <path fill="#ffb900" d="M13 13h10v10H13z" />
-                  </svg>
-                  <span className="text-xs font-semibold text-white">Microsoft</span>
-                </button>
-              </div>
-
-              {/* Divider: or continue with email */}
-              <div className="relative flex items-center mb-5">
-                <div className="flex-grow border-t border-slate-700/60"></div>
-                <span className="flex-shrink mx-3 text-[11px] sm:text-xs text-slate-400 font-normal">
-                  or sign in with email
-                </span>
-                <div className="flex-grow border-t border-slate-700/60"></div>
-              </div>
+                      {/* Divider: or continue with email */}
+                      <div className="relative flex items-center mb-5">
+                        <div className="flex-grow border-t border-slate-700/60"></div>
+                        <span className="flex-shrink mx-3 text-[11px] sm:text-xs text-slate-400 font-normal">
+                          or sign in with email
+                        </span>
+                        <div className="flex-grow border-t border-slate-700/60"></div>
+                      </div>
+                    </>
+                  )}
 
               {/* Conditional: MFA 2FA Challenge vs Standard Login Form */}
               {mfaChallenge?.required ? (
@@ -1333,7 +1389,7 @@ function LoginPageContent() {
                     </h3>
                     <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
                       {mfaMode === "push"
-                        ? "Open Sentinel Authenticator on your mobile device and confirm the matching number."
+                        ? "Open Sentinel Authenticator on your mobile device and tap YES to approve."
                         : mfaMode === "recovery"
                         ? "Enter one of your single-use recovery codes to unlock access without your phone."
                         : mfaMode === "email"
@@ -1364,13 +1420,13 @@ function LoginPageContent() {
 
                   {mfaMode === "push" ? (
                     <div>
-                      {/* Push Mode: 2-Digit Number Matching Box */}
-                      <div className="my-5 py-5 px-6 bg-[#18293d]/80 border-2 border-[#38e1ff] rounded-2xl flex flex-col items-center justify-center shadow-[0_0_30px_rgba(56,225,255,0.2)]">
-                        <span className="text-5xl font-extrabold font-mono tracking-widest text-[#38e1ff] animate-pulse">
-                          {mfaChallenge.matchCode || "--"}
+                      {/* Push Mode: Yes/No Mobile Approval Prompt */}
+                      <div className="my-5 py-5 px-6 bg-[#18293d]/80 border-2 border-[#38e1ff] rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_0_30px_rgba(56,225,255,0.2)]">
+                        <span className="text-xl font-extrabold font-mono tracking-wider text-[#38e1ff] animate-pulse">
+                          TAP YES ON MOBILE
                         </span>
-                        <span className="text-[11px] text-slate-400 mt-2 uppercase tracking-wider font-semibold">
-                          Match Code
+                        <span className="text-[11px] text-slate-300 mt-2">
+                          Open Sentinel Authenticator on your device and tap <strong className="text-[#38e1ff]">YES</strong> to approve or <strong className="text-rose-300">NO</strong> to deny.
                         </span>
                       </div>
 
@@ -1492,14 +1548,14 @@ function LoginPageContent() {
                         <span>{emailOtpLoading ? "Sending email code..." : "Send 6-digit code to my email instead"}</span>
                       </button>
 
-                      {/* Switch back to push if matchCode available */}
-                      {mfaChallenge.matchCode && (
+                      {/* Switch back to push if challenge available */}
+                      {mfaChallenge.challengeId && (
                         <button
                           type="button"
                           onClick={() => setMfaMode("push")}
                           className="w-full mt-2.5 py-2.5 px-4 bg-slate-800/60 hover:bg-slate-700/60 text-[#38e1ff] text-xs font-medium rounded-xl border border-cyan-500/30 transition-all cursor-pointer"
                         >
-                          Approve with push notification number match
+                          Approve with push notification (YES / NO)
                         </button>
                       )}
 
@@ -1539,10 +1595,17 @@ function LoginPageContent() {
                           setRecoveryCode("");
                           setValidationError("");
                           setMfaError(null);
+                          if (stepUpForExtension) {
+                            setStepUpForExtension(false);
+                            const session = getStoredSession();
+                            if (session?.user?.email) {
+                              setExistingUser(session.user);
+                            }
+                          }
                         }}
                         className="w-full mt-2.5 py-2.5 px-4 bg-transparent hover:bg-white/5 text-slate-400 hover:text-white text-xs font-medium rounded-xl transition-colors cursor-pointer"
                       >
-                        Back to Login
+                        {stepUpForExtension ? "Back to Account Selection" : "Back to Login"}
                       </button>
                     </form>
                   ) : mfaMode === "email" ? (
@@ -1600,7 +1663,7 @@ function LoginPageContent() {
 
                       {/* Switch options */}
                       <div className="space-y-2 mt-3">
-                        {mfaChallenge.matchCode && (
+                        {mfaChallenge.challengeId && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1610,7 +1673,7 @@ function LoginPageContent() {
                             }}
                             className="w-full py-2.5 px-4 bg-slate-800/60 hover:bg-slate-700/60 text-[#38e1ff] text-xs font-medium rounded-xl border border-cyan-500/30 transition-all cursor-pointer"
                           >
-                            Approve with push notification number match
+                            Approve with push notification (YES / NO)
                           </button>
                         )}
 
@@ -1649,10 +1712,17 @@ function LoginPageContent() {
                             setRecoveryCode("");
                             setValidationError("");
                             setMfaError(null);
+                            if (stepUpForExtension) {
+                              setStepUpForExtension(false);
+                              const session = getStoredSession();
+                              if (session?.user?.email) {
+                                setExistingUser(session.user);
+                              }
+                            }
                           }}
                           className="w-full py-2 px-4 bg-transparent hover:bg-white/5 text-slate-400 hover:text-white text-xs font-medium rounded-xl transition-colors cursor-pointer"
                         >
-                          Back to Login
+                          {stepUpForExtension ? "Back to Account Selection" : "Back to Login"}
                         </button>
                       </div>
                     </form>
@@ -1702,7 +1772,7 @@ function LoginPageContent() {
                       </button>
 
                       <div className="space-y-2 mt-3">
-                        {mfaChallenge.matchCode && (
+                        {mfaChallenge.challengeId && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1745,10 +1815,17 @@ function LoginPageContent() {
                             setRecoveryCode("");
                             setValidationError("");
                             setMfaError(null);
+                            if (stepUpForExtension) {
+                              setStepUpForExtension(false);
+                              const session = getStoredSession();
+                              if (session?.user?.email) {
+                                setExistingUser(session.user);
+                              }
+                            }
                           }}
                           className="w-full py-2 px-4 bg-transparent hover:bg-white/5 text-slate-400 hover:text-white text-xs font-medium rounded-xl transition-colors cursor-pointer"
                         >
-                          Back to Login
+                          {stepUpForExtension ? "Back to Account Selection" : "Back to Login"}
                         </button>
                       </div>
                     </form>
@@ -1947,6 +2024,8 @@ function LoginPageContent() {
                       Forgot password?
                     </Link>
                   </div>
+
+                  <DemoCaptcha verified={captchaVerified} onVerifyChange={setCaptchaVerified} />
 
                   {/* Sign In Button */}
                   <button

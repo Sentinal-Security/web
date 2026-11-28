@@ -2,21 +2,27 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { getStoredSession } from "@/lib/session";
+import { ThemeToggleButton } from "@/components/ThemeProvider";
 
 export default function Header() {
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    const session = getStoredSession();
-    if (session && session.user) {
-      setIsAuthenticated(true);
-    }
-  }, []);
+    const syncAuth = () => {
+      const session = getStoredSession();
+      setIsAuthenticated(Boolean(session && session.user));
+    };
+    syncAuth();
+    window.addEventListener("storage", syncAuth);
+    return () => window.removeEventListener("storage", syncAuth);
+  }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-black/90 backdrop-blur-md border-b border-white/10 transition-colors">
+    <header className="sticky top-0 z-50 w-full bg-surface-header backdrop-blur-md border-b border-line-subtle transition-colors">
       <div className="max-w-[1600px] mx-auto px-6 sm:px-10 lg:px-16 h-20 flex items-center justify-between">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-2.5 group">
@@ -84,12 +90,6 @@ export default function Header() {
             href="/docs"
             className="hover:text-cyan-400 transition-colors"
           >
-            API Integration
-          </Link>
-          <Link
-            href="/docs"
-            className="hover:text-cyan-400 transition-colors"
-          >
             Docs
           </Link>
           <Link
@@ -115,7 +115,8 @@ export default function Header() {
         </nav>
 
         {/* Right Action */}
-        <div className="hidden md:flex items-center space-x-6">
+        <div className="hidden md:flex items-center space-x-4">
+          <ThemeToggleButton />
           {isAuthenticated ? (
             <Link
               href="/dashboard"
@@ -222,7 +223,11 @@ export default function Header() {
           >
             Mobile App
           </Link>
-          <div className="pt-4 border-t border-white/10">
+          <div className="pt-4 border-t border-white/10 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Appearance</span>
+              <ThemeToggleButton />
+            </div>
             {isAuthenticated ? (
               <Link
                 href="/dashboard"

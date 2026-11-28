@@ -17,8 +17,12 @@ import {
   revokeAdminSession,
   revokeAdminUserSessions,
   validateSsoSession,
+  logoutSession,
 } from "@/lib/api";
 import { SecurityAuditPanel } from "@/components/SecurityAuditPanel";
+import { AdminTransactionsPanel } from "@/components/AdminTransactionsPanel";
+import { ThemeToggleButton } from "@/components/ThemeProvider";
+import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
 import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
 import { InactivityWarningModal } from "@/components/session/InactivityWarningModal";
 
@@ -40,13 +44,14 @@ export default function UserManagementPage() {
   // Profile Modal State
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [editFullName, setEditFullName] = useState("");
+  const [editProfilePicture, setEditProfilePicture] = useState<string | null | undefined>(undefined);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
 
   // Authentication & Guard
-  const [adminViewTab, setAdminViewTab] = useState<"directory" | "sessions" | "policy" | "audit">("directory");
+  const [adminViewTab, setAdminViewTab] = useState<"directory" | "sessions" | "policy" | "audit" | "transactions">("directory");
 
   // Organization Compliance Policy State
   const [orgPolicy, setOrgPolicy] = useState<OrganizationPolicy | null>(null);
@@ -72,7 +77,7 @@ export default function UserManagementPage() {
     if (typeof window !== "undefined") {
       const urlParams = new URLSearchParams(window.location.search);
       const tabParam = urlParams.get("tab");
-      if (tabParam === "audit" || tabParam === "sessions" || tabParam === "policy") {
+      if (tabParam === "audit" || tabParam === "sessions" || tabParam === "policy" || tabParam === "transactions") {
         setAdminViewTab(tabParam as any);
       }
     }
@@ -82,6 +87,10 @@ export default function UserManagementPage() {
     const session = getStoredSession();
     if (!session || !session.user) {
       router.push("/login");
+      return;
+    }
+    if (session.user.role !== "ADMIN") {
+      router.push("/dashboard");
       return;
     }
 
@@ -104,6 +113,7 @@ export default function UserManagementPage() {
     loading: usersLoading,
     actionError,
     actionSuccess,
+    loadUsers,
     createUser,
     batchCreateUsers,
     deleteUser,
@@ -154,7 +164,11 @@ export default function UserManagementPage() {
   const [credentialsCopied, setCredentialsCopied] = useState(false);
 
   // Service Assignment Modal State
-  const [assignModalUser, setAssignModalUser] = useState<AdminUser | null>(null);
+  const [assignModalUserId, setAssignModalUserId] = useState<number | null>(null);
+  const assignModalUser = useMemo(
+    () => users.find((u) => u.id === assignModalUserId) || null,
+    [users, assignModalUserId]
+  );
 
   // Quick Invite Modal State
   const [inviteModalUser, setInviteModalUser] = useState<AdminUser | null>(null);
@@ -261,8 +275,8 @@ export default function UserManagementPage() {
     }
 
     const finalPassword = singlePasswordMode === "auto" ? singleTempPassword : singleCustomPassword.trim();
-    if (!finalPassword || finalPassword.length < 6) {
-      setSingleErr("Password must be at least 6 characters.");
+    if (!finalPassword || finalPassword.length < 8) {
+      setSingleErr("Password must be at least 8 characters.");
       return;
     }
 
@@ -320,11 +334,14 @@ export default function UserManagementPage() {
 
     if (created && created.length > 0) {
       setProvisionModalOpen(false);
-      const creds = created.map((c, idx) => ({
+      const creds = created.map((c) => ({
         fullName: c.fullName,
         email: c.email,
-        tempPass: parsedBulkUsers[idx]?.password || "TempPass",
-        role: "USER",
+        tempPass:
+          (c as { temporaryPassword?: string }).temporaryPassword ||
+          parsedBulkUsers.find((u) => u.email.toLowerCase() === c.email.toLowerCase())?.password ||
+          "TempPass",
+        role: c.role || "USER",
       }));
       setCreatedCredentialsList(creds);
       setCredentialsCopied(false);
@@ -348,7 +365,7 @@ export default function UserManagementPage() {
     ];
     const rows = createdCredentialsList.map(
       (c, idx) =>
-        `${idx + 1}. ${c.fullName}\n   Email: ${c.email}\n   Temporary Password: ${c.tempPass}\n   Role: Standard Member (USER)\n`
+        `${idx + 1}. ${c.fullName}\n   Email: ${c.email}\n   Temporary Password: ${c.tempPass}\n   Role: ${c.role || "USER"}\n`
     );
     const footer = [
       "==================================================",
@@ -390,13 +407,14 @@ export default function UserManagementPage() {
     setProfileError("");
     setProfileSuccess("");
 
-    const res = await updateUserProfile(currentUser.userId, editFullName.trim());
+    const res = await updateUserProfile(currentUser.userId, editFullName.trim(), editProfilePicture);
     setProfileSaving(false);
 
     if (res.success) {
-      updateStoredUser({ fullName: editFullName.trim() });
-      setCurrentUser((prev) => (prev ? { ...prev, fullName: editFullName.trim() } : prev));
-      setProfileSuccess("Account name updated successfully.");
+      const nextPic = res.profilePicture !== undefined ? res.profilePicture : editProfilePicture;
+      updateStoredUser({ fullName: editFullName.trim(), profilePicture: nextPic ?? null });
+      setCurrentUser((prev) => (prev ? { ...prev, fullName: editFullName.trim(), profilePicture: nextPic ?? null } : prev));
+      setProfileSuccess("Profile updated successfully.");
       setTimeout(() => {
         setProfileModalOpen(false);
         setProfileSuccess("");
@@ -437,11 +455,11 @@ export default function UserManagementPage() {
   }, [currentUser?.company, currentUser?.userId]);
 
   useEffect(() => {
-    if (currentUser?.company) {
+    if (isAdmin && currentUser?.company) {
       loadOrgPolicy();
       loadAdminSessions();
     }
-  }, [currentUser?.company, loadOrgPolicy, loadAdminSessions]);
+  }, [isAdmin, currentUser?.company, loadOrgPolicy, loadAdminSessions]);
 
   // Policy Handlers
   const handleTogglePolicyMfa = async () => {
@@ -466,6 +484,31 @@ export default function UserManagementPage() {
       setPolicyFeedback({
         type: "error",
         text: res.message || "Failed to update organization security policy.",
+      });
+    }
+  };
+
+  const handleUpdateSessionDuration = async (nextHours: number) => {
+    if (!currentUser?.company) return;
+    setPolicySaving(true);
+    setPolicyFeedback(null);
+    const res = await updateOrganizationPolicy({
+      adminId: currentUser.userId,
+      company: currentUser.company,
+      mfaEnforced: Boolean(orgPolicy?.mfaEnforced),
+      sessionDurationHours: nextHours,
+    });
+    setPolicySaving(false);
+    if (res.success && res.data) {
+      setOrgPolicy(res.data);
+      setPolicyFeedback({
+        type: "success",
+        text: `Organization policy updated: Maximum SSO session lifespan set to ${nextHours} hours.`,
+      });
+    } else {
+      setPolicyFeedback({
+        type: "error",
+        text: res.message || "Failed to update session lifespan policy.",
       });
     }
   };
@@ -597,21 +640,29 @@ export default function UserManagementPage() {
       setCsvText("");
       setCsvFileName("");
       setCsvPreviewRows([]);
-      window.location.reload();
+      loadUsers();
     } else {
       setCsvErr(res.message || "Failed to import CSV roster.");
     }
   };
 
   const handleSignOut = () => {
+    const session = getStoredSession();
+    if (session?.token) {
+      logoutSession(session.token).catch(() => {});
+    }
     clearSession();
     router.push("/login");
   };
 
-  const handleInactivityTimeout = () => {
+  const handleInactivityTimeout = useCallback(() => {
+    const session = getStoredSession();
+    if (session?.token) {
+      logoutSession(session.token).catch(() => {});
+    }
     clearSession();
     router.push("/login?reason=inactivity_timeout");
-  };
+  }, [router]);
 
   const {
     isWarningOpen: isInactivityWarningOpen,
@@ -627,7 +678,7 @@ export default function UserManagementPage() {
   return (
     <div className="min-h-screen bg-[#030712] text-slate-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-black">
       {/* Top Enterprise Bar */}
-      <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-md border-b border-cyan-500/20 px-6 sm:px-10 py-3.5 flex items-center justify-between">
+      <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-md border-b border-cyan-500/20 px-6 sm:px-10 py-3.5 flex items-center justify-between no-print">
         <div className="flex items-center gap-4">
           <Link href="/dashboard" className="flex items-center gap-2 group">
             <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:border-cyan-400 transition-all">
@@ -654,9 +705,10 @@ export default function UserManagementPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <ThemeToggleButton />
           <Link
             href="/dashboard"
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-all"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-elevated border border-line-subtle text-ink-secondary hover:text-ink-primary text-xs font-medium transition-all"
           >
             <span>Back to Dashboard</span>
           </Link>
@@ -681,9 +733,12 @@ export default function UserManagementPage() {
               onClick={() => setProfileDropdownOpen((prev) => !prev)}
               className="flex items-center gap-2 pl-2 pr-3 py-1 rounded-xl bg-slate-900 border border-white/10 hover:border-cyan-500/40 transition-all cursor-pointer"
             >
-              <div className="w-7 h-7 rounded-lg bg-cyan-400 text-slate-950 font-bold text-xs flex items-center justify-center">
-                {currentUser?.fullName?.[0]?.toUpperCase() || "U"}
-              </div>
+              <UserAvatar
+                fullName={currentUser?.fullName}
+                email={currentUser?.email}
+                profilePicture={currentUser?.profilePicture}
+                size="sm"
+              />
               <span className="text-xs font-semibold text-white max-w-[100px] truncate hidden md:inline">
                 {currentUser?.fullName || currentUser?.email}
               </span>
@@ -785,7 +840,7 @@ export default function UserManagementPage() {
         </div>
 
         {/* Admin Navigation View Tabs */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3 no-print">
           <button
             type="button"
             onClick={() => setAdminViewTab("directory")}
@@ -859,10 +914,27 @@ export default function UserManagementPage() {
             <span>Security &amp; Audit Logs</span>
             <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
           </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminViewTab("transactions")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              adminViewTab === "transactions"
+                ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                : "bg-slate-900/60 text-slate-400 hover:text-white border border-transparent hover:border-white/10"
+            }`}
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
+            </svg>
+            <span>Transaction Records</span>
+          </button>
         </div>
 
         {adminViewTab === "audit" ? (
           <SecurityAuditPanel adminId={currentUser?.userId} company={currentUser?.company} />
+        ) : adminViewTab === "transactions" ? (
+          <AdminTransactionsPanel adminId={currentUser?.userId} company={currentUser?.company} />
         ) : adminViewTab === "sessions" ? (
           <div className="space-y-6">
             {/* Session Feedback Banner */}
@@ -1118,9 +1190,19 @@ export default function UserManagementPage() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950 px-3 py-1.5 rounded-xl border border-cyan-800">
-                    {orgPolicy?.sessionDurationHours || 24} HOURS
-                  </span>
+                  <select
+                    aria-label="Maximum SSO Session Lifespan"
+                    value={orgPolicy?.sessionDurationHours || 24}
+                    disabled={policySaving || policyLoading}
+                    onChange={(e) => handleUpdateSessionDuration(Number(e.target.value))}
+                    className="text-xs font-mono font-bold text-cyan-300 bg-cyan-950 px-3 py-1.5 rounded-xl border border-cyan-800 focus:outline-none focus:border-cyan-400 cursor-pointer disabled:opacity-50"
+                  >
+                    {[1, 4, 8, 12, 24, 72, 168].map((hrs) => (
+                      <option key={hrs} value={hrs} className="bg-slate-950 text-white">
+                        {hrs} {hrs === 1 ? "HOUR" : "HOURS"}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -1294,9 +1376,12 @@ export default function UserManagementPage() {
                       <tr key={u.id} className="hover:bg-white/[0.02] transition-colors">
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-center font-bold text-xs text-white">
-                              {u.fullName?.[0]?.toUpperCase() || u.email[0].toUpperCase()}
-                            </div>
+                            <UserAvatar
+                              fullName={u.fullName}
+                              email={u.email}
+                              profilePicture={u.profilePicture}
+                              size="md"
+                            />
                             <div>
                               <div className="flex items-center gap-2">
                                 <span className="font-semibold text-white">{u.fullName}</span>
@@ -1390,7 +1475,7 @@ export default function UserManagementPage() {
 
                                 <button
                                   type="button"
-                                  onClick={() => setAssignModalUser(u)}
+                                  onClick={() => setAssignModalUserId(u.id)}
                                   className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-cyan-300 text-xs font-semibold transition-all cursor-pointer"
                                 >
                                   Services
@@ -2032,6 +2117,48 @@ export default function UserManagementPage() {
             )}
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
+              <div className="flex items-center gap-4 p-3 rounded-xl bg-slate-900/60 border border-white/10">
+                <UserAvatar
+                  fullName={editFullName || currentUser?.fullName}
+                  email={currentUser?.email}
+                  profilePicture={editProfilePicture !== undefined ? editProfilePicture : currentUser?.profilePicture}
+                  size="lg"
+                />
+                <div className="flex-1 space-y-1.5">
+                  <p className="text-xs font-semibold text-slate-200">Profile Picture</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-[11px] font-semibold cursor-pointer transition-colors">
+                      <span>Choose Photo</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          try {
+                            const dataUrl = await resizeImageToAvatarDataUrl(file);
+                            setEditProfilePicture(dataUrl);
+                            setProfileError("");
+                          } catch {
+                            setProfileError("Could not process the selected image.");
+                          }
+                        }}
+                      />
+                    </label>
+                    {(editProfilePicture !== undefined ? editProfilePicture : currentUser?.profilePicture) && (
+                      <button
+                        type="button"
+                        onClick={() => setEditProfilePicture(null)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[11px] font-semibold cursor-pointer transition-colors"
+                      >
+                        Remove Photo
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
                   Account Display Name <span className="text-cyan-400 font-normal">(Editable)</span>
@@ -2109,7 +2236,7 @@ export default function UserManagementPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setAssignModalUser(null)}
+                onClick={() => setAssignModalUserId(null)}
                 className="text-slate-400 hover:text-white cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -2162,7 +2289,7 @@ export default function UserManagementPage() {
             <div className="flex items-center justify-end pt-3 border-t border-white/10">
               <button
                 type="button"
-                onClick={() => setAssignModalUser(null)}
+                onClick={() => setAssignModalUserId(null)}
                 className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
               >
                 Close

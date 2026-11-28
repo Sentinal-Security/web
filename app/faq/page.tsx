@@ -23,7 +23,7 @@ export default function FaqPage() {
       category: "mfa",
       question: "How does the Dual-Engine MFA verify user identity?",
       answer:
-        "Sentinel Security supports two complementary verification paths. When MFA is enabled, primary authentication issues a pending challenge with a 2-digit match code. The user can either tap the matching number in the Mobile Authenticator app (Out-of-band Push), or type the rotating 6-digit TOTP code synchronized to 30-second cycles (RFC 6238 HMAC-SHA1).",
+        "Sentinel Security supports two complementary verification paths. When MFA is enabled, primary authentication issues a pending challenge. The user can either tap YES or NO in the Mobile Authenticator app (Out-of-band Push), or type the rotating 6-digit TOTP code synchronized to 30-second cycles (RFC 6238 HMAC-SHA1).",
     },
     {
       id: "faq-2",

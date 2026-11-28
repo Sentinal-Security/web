@@ -61,9 +61,14 @@ export function useInactivityTimeout({
       if (isWarningOpen) return;
 
       const idleMs = Date.now() - lastActivityRef.current;
+      if (idleMs >= totalIdleMs) {
+        onTimeout();
+        return;
+      }
       if (idleMs >= warningThresholdMs) {
+        const remaining = Math.max(1, Math.ceil((totalIdleMs - idleMs) / 1000));
         setIsWarningOpen(true);
-        setSecondsRemaining(warningSeconds);
+        setSecondsRemaining(remaining);
       }
     }, 5000);
 
@@ -75,25 +80,14 @@ export function useInactivityTimeout({
         clearInterval(checkIntervalRef.current);
       }
     };
-  }, [enabled, isWarningOpen, warningThresholdMs, warningSeconds]);
+  }, [enabled, isWarningOpen, totalIdleMs, warningThresholdMs, onTimeout]);
 
   // Handle countdown when warning modal is active
   useEffect(() => {
     if (!isWarningOpen) return;
 
     countdownIntervalRef.current = setInterval(() => {
-      setSecondsRemaining((prev) => {
-        if (prev <= 1) {
-          if (countdownIntervalRef.current) {
-            clearInterval(countdownIntervalRef.current);
-            countdownIntervalRef.current = null;
-          }
-          setIsWarningOpen(false);
-          onTimeout();
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsRemaining((prev) => Math.max(0, prev - 1));
     }, 1000);
 
     return () => {
@@ -102,7 +96,14 @@ export function useInactivityTimeout({
         countdownIntervalRef.current = null;
       }
     };
-  }, [isWarningOpen, onTimeout]);
+  }, [isWarningOpen]);
+
+  useEffect(() => {
+    if (isWarningOpen && secondsRemaining === 0) {
+      setIsWarningOpen(false);
+      onTimeout();
+    }
+  }, [isWarningOpen, secondsRemaining, onTimeout]);
 
   return {
     isWarningOpen,

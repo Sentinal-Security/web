@@ -22,7 +22,7 @@ import {
   SessionDto,
   CsvImportReport,
 } from "@/types/admin";
-import { clearSession } from "@/lib/session";
+import { clearSession, getStoredSession } from "@/lib/session";
 import { SecurityAuditRecord, ClientTelemetryPayload } from "@/types/audit";
 
 export * from "@/types/auth";
@@ -391,6 +391,20 @@ export async function loginWithGoogle(
   }
 }
 
+export async function logoutSession(ssoToken?: string): Promise<void> {
+  const token = ssoToken || getStoredSession()?.token;
+  if (!token) return;
+  try {
+    await fetch(`${API_BASE_URL}/api/auth/logout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ssoToken: token }),
+    });
+  } catch {
+    // Best-effort server session revocation
+  }
+}
+
 export async function validateSsoSession(
   userId?: number,
   ssoToken?: string
@@ -523,13 +537,17 @@ export async function deleteUserService(
 
 export async function launchUserService(
   id: number,
-  payload: LaunchServicePayload
+  payload: LaunchServicePayload & { ssoToken?: string }
 ): Promise<LaunchServiceResponse> {
   try {
+    const token = payload.ssoToken || getStoredSession()?.token;
     const res = await fetch(`${API_BASE_URL}/api/services/${id}/launch`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { "X-Sentinel-Token": token } : {}),
+      },
+      body: JSON.stringify({ ...payload, ssoToken: token }),
     });
     const json = await res.json();
     return {
@@ -622,13 +640,18 @@ export async function revokeUserService(
 
 export async function updateUserProfile(
   userId: number,
-  fullName: string
+  fullName: string,
+  profilePicture?: string | null
 ): Promise<AuthResponse> {
   try {
+    const body: { userId: number; fullName: string; profilePicture?: string } = { userId, fullName };
+    if (profilePicture !== undefined) {
+      body.profilePicture = profilePicture === null ? "" : profilePicture;
+    }
     const res = await fetch(`${API_BASE_URL}/api/auth/profile`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, fullName }),
+      body: JSON.stringify(body),
     });
     return res.json();
   } catch (err: any) {
@@ -827,6 +850,39 @@ export async function capturePaypalOrder(
     return await res.json();
   } catch {
     return { success: false, message: "Network error capturing PayPal sandbox order" };
+  }
+}
+
+export interface BillingTransactionRecord {
+  id: number;
+  company: string;
+  userId?: number;
+  adminEmail: string;
+  orderId: string;
+  invoiceNumber: string;
+  tier: string;
+  billingCycle: string;
+  amount: number;
+  currency: string;
+  paymentMethod: string;
+  status: string;
+  createdAt: string;
+}
+
+export async function fetchBillingTransactions(
+  adminId?: number,
+  company?: string
+): Promise<{ success: boolean; message?: string; data?: BillingTransactionRecord[] }> {
+  try {
+    const params = new URLSearchParams();
+    if (adminId) params.append("adminId", adminId.toString());
+    if (company) params.append("company", company);
+    const res = await fetch(`${API_BASE_URL}/api/billing/transactions?${params.toString()}`, {
+      cache: "no-store",
+    });
+    return await res.json();
+  } catch {
+    return { success: false, message: "Network error fetching billing transaction records" };
   }
 }
 

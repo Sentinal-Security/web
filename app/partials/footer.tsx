@@ -9,7 +9,7 @@ export default function Footer() {
         { label: "Application Services", href: "/services" },
         { label: "Dual-Engine MFA", href: "/features#zero-trust" },
         { label: "SSO Federation", href: "/features#sso-federation" },
-        { label: "Multi-Tenant Directory", href: "/features#multi-tenant" },
+        { label: "Multi-Tenant Directory", href: "/features#tenant-isolation" },
         { label: "Integrations & API", href: "/docs" },
       ],
     },

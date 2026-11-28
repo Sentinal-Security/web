@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Header from "@/app/partials/header";
 import Footer from "@/app/partials/footer";
+import { useBackendGuard } from "@/components/BackendGuard";
 import { getStoredSession, updateStoredUser, clearSession } from "@/lib/session";
 import { User } from "@/types/auth";
 import {
@@ -15,7 +16,7 @@ import {
   validateSsoSession,
 } from "@/lib/api";
 
-type PlanKey = "COMMUNITY" | "PROFESSIONAL" | "ENTERPRISE";
+type PlanKey = "COMMUNITY" | "PROFESSIONAL" | "ENTERPRISE" | "PERSONAL_PLUS" | "PERSONAL_FAMILY";
 
 interface PlanTier {
   id: PlanKey;
@@ -31,7 +32,9 @@ interface PlanTier {
 
 export default function PricingPage() {
   const router = useRouter();
+  const { showNoticeModal } = useBackendGuard();
   const [annualBilling, setAnnualBilling] = useState(true);
+  const [planAudience, setPlanAudience] = useState<"PERSONAL" | "ORGANIZATION">("ORGANIZATION");
   const [user, setUser] = useState<User | null>(null);
   const [currentTier, setCurrentTier] = useState<PlanKey>("COMMUNITY");
   const [companyName, setCompanyName] = useState<string>("default");
@@ -69,13 +72,18 @@ export default function PricingPage() {
     const session = getStoredSession();
     if (session?.user) {
       validateSsoSession(session.user.userId, session.token).then((res) => {
-        if (!res.success) {
+        if (!res.success && !res.networkError) {
           clearSession();
           setUser(null);
         }
       });
 
       setUser(session.user);
+      if (session.user.company?.toLowerCase() === "personal") {
+        setPlanAudience("PERSONAL");
+      } else {
+        setPlanAudience("ORGANIZATION");
+      }
       const userComp = session.user.company || "default";
       setCompanyName(userComp);
 
@@ -102,9 +110,11 @@ export default function PricingPage() {
     loadUserAndTier();
   }, [loadUserAndTier]);
 
+  const isPersonalAccount = user?.company?.toLowerCase() === "personal";
   const isAdmin = user?.role === "ADMIN";
+  const canManageBilling = Boolean(user && (isAdmin || isPersonalAccount));
 
-  const tiers: PlanTier[] = [
+  const organizationTiers: PlanTier[] = [
     {
       id: "COMMUNITY",
       name: "Community / Evaluation",
@@ -118,7 +128,7 @@ export default function PricingPage() {
         "Up to 5 Connected SSO Applications",
         "RFC 6238 TOTP Multi-Factor Authentication",
         "Supabase PostgreSQL Session Pooler over IPv4",
-        "Mobile Authenticator Android APK Access (/dw)",
+        "Mobile Authenticator Android APK Access",
         "Standard BCrypt Credential Hashing",
         "Public REST API Gateway & Documentation",
       ],
@@ -134,7 +144,7 @@ export default function PricingPage() {
       highlighted: true,
       features: [
         "Unlimited Connected Enterprise SSO Applications",
-        "Dual-Factor Push Authorization (2-Digit Match Code)",
+        "Dual-Factor Push Authorization (YES / NO Approval)",
         "Central IAM Admin User Roster & Batch Provisioning",
         "Multi-Tenant Workspace & Company Isolation",
         "Render Keep-Alive Inactivity Sleep Mitigation",
@@ -154,7 +164,7 @@ export default function PricingPage() {
       features: [
         "Dedicated Supabase PostgreSQL Connection Pooler",
         "Custom OAuth 2.0, SAML 2.0 & Webhook Integration",
-        "Custom Match Code Algorithm & Expiry Policies",
+        "Custom Push Approval & Session Expiry Policies",
         "Role-Based Access Control (RBAC) Hierarchy",
         "99.95% API Availability Guarantee",
         "Full Audit Log Export to SIEM (JSON / CSV)",
@@ -162,6 +172,67 @@ export default function PricingPage() {
       ],
     },
   ];
+
+  const personalTiers: PlanTier[] = [
+    {
+      id: "COMMUNITY",
+      name: "Personal Free",
+      description: "Essential personal password manager and two-factor vault for everyday use.",
+      monthlyPrice: 0,
+      annualPrice: 0,
+      cadence: "forever free",
+      badge: "Starter Vault",
+      highlighted: false,
+      features: [
+        "Up to 15 Saved Vault Passwords",
+        "Browser Autofill Extension Access",
+        "TOTP & Email Two-Factor Authentication",
+        "Local Device Biometric Unlock",
+      ],
+    },
+    {
+      id: "PERSONAL_PLUS",
+      name: "Personal Plus",
+      description: "Unlimited password storage, cross-device sync, and breach alerts for individuals.",
+      monthlyPrice: 4,
+      annualPrice: 3,
+      cadence: "per month",
+      badge: "Best Value",
+      highlighted: true,
+      features: [
+        "Unlimited Saved Passwords & Secure Notes",
+        "Cross-Device Vault Sync (Web, Extension & Mobile)",
+        "Password Health & Reuse Watch Alerts",
+        "Emergency Recovery Codes & Priority Support",
+      ],
+    },
+    {
+      id: "PERSONAL_FAMILY",
+      name: "Personal Family",
+      description: "Private multi-vault protection and encrypted sharing for up to 5 people.",
+      monthlyPrice: 9,
+      annualPrice: 7,
+      cadence: "per month",
+      badge: "Up to 5 Vaults",
+      highlighted: false,
+      features: [
+        "Up to 5 Private Personal Vaults",
+        "Encrypted Credential Sharing Links",
+        "Hardware Key & Passkey-Ready Storage",
+        "Automated Encrypted Vault Backups",
+      ],
+    },
+  ];
+
+  const tiers = planAudience === "PERSONAL" ? personalTiers : organizationTiers;
+
+  const getTierTotal = (tier: PlanTier, annual: boolean): number => {
+    if (tier.id === "COMMUNITY") return 0;
+    if (tier.id === "PERSONAL_PLUS") return annual ? 36.0 : 4.0;
+    if (tier.id === "PERSONAL_FAMILY") return annual ? 84.0 : 9.0;
+    if (tier.id === "PROFESSIONAL") return annual ? 168.0 : 18.0;
+    return annual ? 828.0 : 79.0;
+  };
 
   const handleSelectTier = (tier: PlanTier) => {
     // If not logged in, prompt user to sign in
@@ -175,8 +246,8 @@ export default function PricingPage() {
       return;
     }
 
-    // If not company admin, open permission warning modal
-    if (!isAdmin) {
+    // If not company admin or personal account owner, open permission warning modal
+    if (!canManageBilling) {
       setNonAdminModalOpen(true);
       return;
     }
@@ -216,12 +287,24 @@ export default function PricingPage() {
           targetResource: `Company Plan: ${companyName}`,
           details: `Admin ${user.email} reset subscription to Community Free tier.`,
         });
-        alert(`Successfully reset ${companyName} to Community Free tier.`);
+        showNoticeModal({
+          title: "Subscription Reset",
+          message: `Successfully reset ${companyName} to Community Free tier.`,
+          type: "success",
+        });
       } else {
-        alert(res.message || "Failed to reset subscription tier.");
+        showNoticeModal({
+          title: "Billing & Subscription Problem",
+          message: res.message || "Failed to reset subscription tier.",
+          type: "error",
+        });
       }
     } catch {
-      alert("Network error updating subscription.");
+      showNoticeModal({
+        title: "Network Error",
+        message: "Network error updating subscription.",
+        type: "error",
+      });
     }
   };
 
@@ -265,9 +348,7 @@ export default function PricingPage() {
       setCurrentTier(selectedPlan.id);
       updateStoredUser({ subscriptionTier: selectedPlan.id });
 
-      const amountCharged = annualBilling
-        ? selectedPlan.id === "PROFESSIONAL" ? 168.00 : 828.00
-        : selectedPlan.id === "PROFESSIONAL" ? 18.00 : 79.00;
+      const amountCharged = getTierTotal(selectedPlan, annualBilling);
 
       const generatedInvoiceNum = captureRes.data?.invoiceNumber || ("INV-2026-" + Math.floor(10000 + Math.random() * 90000));
 
@@ -334,6 +415,11 @@ export default function PricingPage() {
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
                     <span>COMPANY ADMIN (BILLING ACCESS GRANTED)</span>
                   </div>
+                ) : isPersonalAccount ? (
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                    <span>PERSONAL ACCOUNT OWNER (BILLING ACCESS GRANTED)</span>
+                  </div>
                 ) : (
                   <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
                     <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
@@ -372,8 +458,31 @@ export default function PricingPage() {
             From coursework simulation and evaluation to enterprise multi-tenant access governance. Complete MFA, SSO federation, and database encryption included.
           </p>
 
-          {/* Billing Toggle Switch */}
-          <div className="mt-8 inline-flex items-center gap-3 p-1 rounded-xl bg-slate-900 border border-white/10">
+          {/* Audience Toggle (Individual vs Organization) */}
+          <div className="mt-6 flex flex-col items-center gap-3">
+            <div className="inline-flex items-center gap-2 p-1 rounded-xl bg-slate-900 border border-white/10">
+              <button
+                type="button"
+                onClick={() => setPlanAudience("PERSONAL")}
+                className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  planAudience === "PERSONAL" ? "bg-white text-slate-950 font-bold" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Individual (Password Vault)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlanAudience("ORGANIZATION")}
+                className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  planAudience === "ORGANIZATION" ? "bg-white text-slate-950 font-bold" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                Organization (Enterprise)
+              </button>
+            </div>
+
+            {/* Billing Toggle Switch */}
+            <div className="inline-flex items-center gap-3 p-1 rounded-xl bg-slate-900 border border-white/10">
             <button
               type="button"
               onClick={() => setAnnualBilling(false)}
@@ -395,6 +504,7 @@ export default function PricingPage() {
                 Save 20%
               </span>
             </button>
+            </div>
           </div>
         </div>
 
@@ -453,7 +563,7 @@ export default function PricingPage() {
                     </div>
                     {tier.monthlyPrice > 0 && annualBilling && (
                       <p className="text-[11px] text-cyan-400/80 font-mono mt-1">
-                        Billed annually (${tier.id === "PROFESSIONAL" ? "168" : "828"} / year)
+                        Billed annually (${getTierTotal(tier, true).toFixed(0)} / year)
                       </p>
                     )}
                   </div>
@@ -493,7 +603,7 @@ export default function PricingPage() {
                     >
                       Sign In to Select Plan
                     </Link>
-                  ) : !isAdmin ? (
+                  ) : !canManageBilling ? (
                     <button
                       type="button"
                       onClick={() => setNonAdminModalOpen(true)}
@@ -580,7 +690,7 @@ export default function PricingPage() {
               <tr>
                 <td className="py-3 px-4 font-medium text-white">Out-of-band Push Challenge</td>
                 <td className="py-3 px-4 text-slate-500">Not Included</td>
-                <td className="py-3 px-4 text-emerald-400">Included (2-Digit Match)</td>
+                <td className="py-3 px-4 text-emerald-400">Included (YES / NO Push)</td>
                 <td className="py-3 px-4 text-emerald-400">Included (Biometric Match)</td>
               </tr>
               <tr>
@@ -687,9 +797,7 @@ export default function PricingPage() {
                   <div className="pt-3 border-t border-white/10 flex items-center justify-between">
                     <span className="text-xs font-semibold text-white">Total Due Today:</span>
                     <span className="text-xl font-extrabold text-white">
-                      ${annualBilling
-                        ? selectedPlan.id === "PROFESSIONAL" ? "168.00" : "828.00"
-                        : selectedPlan.id === "PROFESSIONAL" ? "18.00" : "79.00"}{" "}
+                      ${getTierTotal(selectedPlan, annualBilling).toFixed(2)}{" "}
                       <span className="text-xs font-normal text-slate-400">USD</span>
                     </span>
                   </div>
@@ -898,9 +1006,7 @@ export default function PricingPage() {
                   <div className="text-right">
                     <div className="text-[10px] text-slate-500 uppercase font-semibold">Total Due</div>
                     <div className="text-base font-extrabold text-[#003087]">
-                      ${annualBilling
-                        ? selectedPlan.id === "PROFESSIONAL" ? "168.00" : "828.00"
-                        : selectedPlan.id === "PROFESSIONAL" ? "18.00" : "79.00"}{" "}
+                      ${getTierTotal(selectedPlan, annualBilling).toFixed(2)}{" "}
                       USD
                     </div>
                   </div>
@@ -986,9 +1092,7 @@ export default function PricingPage() {
                   >
                     <span>Pay Now</span>
                     <span className="text-xs font-normal opacity-90">
-                      (${annualBilling
-                        ? selectedPlan.id === "PROFESSIONAL" ? "168.00" : "828.00"
-                        : selectedPlan.id === "PROFESSIONAL" ? "18.00" : "79.00"}{" "}
+                      (${getTierTotal(selectedPlan, annualBilling).toFixed(2)}{" "}
                       USD)
                     </span>
                   </button>

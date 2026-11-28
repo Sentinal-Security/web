@@ -11,7 +11,7 @@ A lightweight middleman extension connecting the **Sentinel Security Web Portal*
    * If not logged in, autofill remains locked.
 2. **Web Portal & Mobile Approval (Zero New UI)**:
    * The user clicks their application on the Sentinel Web Portal Launchpad.
-   * The portal displays the standard **Authorize Service Sign-In** modal showing the **2-digit Security Match Number** (e.g., `78`).
+   * The portal displays the standard **Authorize Service Sign-In** modal and awaits your **YES / NO Push Approval** or TOTP code.
    * The user approves the challenge on their paired Sentinel Authenticator mobile app (or enters the 6-digit TOTP code).
 3. **Automated Middleman Injection**:
    * Once approved, the extension securely receives the decrypted credentials in-memory.
