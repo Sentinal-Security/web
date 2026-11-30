@@ -205,51 +205,51 @@ export function DemoCaptcha({ verified, onVerifyChange }: DemoCaptchaProps) {
   };
 
   return (
-    <div className="rounded-xl border border-line-subtle bg-surface-elevated p-3 space-y-2.5">
+    <div className="rounded-xl border border-line-subtle bg-surface-elevated p-4 space-y-3">
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={handleCheckboxClick}
-          className="flex items-center gap-2.5 text-left cursor-pointer"
+          className="flex items-center gap-3 text-left cursor-pointer"
         >
           <span
-            className={`w-5 h-5 rounded border flex items-center justify-center transition-colors ${
+            className={`w-6 h-6 rounded border flex items-center justify-center transition-colors ${
               verified
                 ? "bg-emerald-500/20 border-emerald-500 text-emerald-400"
                 : "bg-surface-input border-line-subtle text-transparent"
             }`}
           >
             {verified && (
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             )}
           </span>
-          <span className="text-xs font-semibold text-ink-primary">
+          <span className="text-sm font-semibold text-ink-primary">
             {verified ? "Human Verification Passed" : "I am not a robot"}
           </span>
         </button>
 
-        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted">
+        <span className="text-[11px] font-mono uppercase tracking-wider text-ink-muted">
           Sentinel Captcha
         </span>
       </div>
 
       {expanded && !verified && (
-        <div className="pt-2 border-t border-line-subtle space-y-2.5">
-          <div className="flex items-center justify-between gap-2 bg-surface-input/70 rounded-lg px-3 py-2 border border-line-subtle">
-            <div className="text-xs text-ink-secondary">
+        <div className="pt-3 border-t border-line-subtle space-y-3">
+          <div className="flex items-center justify-between gap-2 bg-surface-input/70 rounded-lg px-3.5 py-2.5 border border-line-subtle">
+            <div className="text-sm text-ink-secondary">
               Select all squares with{" "}
               <strong className="text-accent-text uppercase tracking-wide">
                 {challenge.label}
               </strong>
             </div>
-            <span className="text-[10px] font-mono text-ink-muted">
+            <span className="text-[11px] font-mono text-ink-muted">
               3x3 GRID
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 w-full max-w-[340px] mx-auto">
+          <div className="grid grid-cols-3 gap-2 w-full max-w-[420px] mx-auto">
             {challenge.tiles.map((tile, idx) => {
               const isSelected = selectedIndices.includes(idx);
               return (
@@ -273,8 +273,8 @@ export function DemoCaptcha({ verified, onVerifyChange }: DemoCaptchaProps) {
                     }`}
                   />
                   {isSelected && (
-                    <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center shadow">
-                      <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
+                    <span className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center shadow">
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     </span>
@@ -288,21 +288,21 @@ export function DemoCaptcha({ verified, onVerifyChange }: DemoCaptchaProps) {
             <button
               type="button"
               onClick={cycleNextChallenge}
-              className="text-[11px] font-mono text-ink-muted hover:text-ink-primary underline cursor-pointer"
+              className="text-xs font-mono text-ink-muted hover:text-ink-primary underline cursor-pointer"
             >
               New Challenge
             </button>
             <button
               type="button"
               onClick={handleVerifyClick}
-              className="px-3.5 py-1.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs rounded-lg transition-colors cursor-pointer"
+              className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-sm rounded-lg transition-colors cursor-pointer"
             >
               Verify
             </button>
           </div>
 
           {errorMsg && (
-            <p className="text-[11px] text-rose-400 font-medium">{errorMsg}</p>
+            <p className="text-xs text-rose-400 font-medium">{errorMsg}</p>
           )}
         </div>
       )}
