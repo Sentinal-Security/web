@@ -1298,7 +1298,7 @@ export default function DashboardPage() {
               {/* Developer & Integration Section */}
               {!isEnterpriseEmployee && !isPersonalAccount && !sidebarCollapsed && (
                 <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Developer &amp; SSO
+                  Developer
                 </div>
               )}
 
@@ -1306,37 +1306,21 @@ export default function DashboardPage() {
                 <Link
                   href="/docs"
                   title="API & Documentation"
-                  className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-all text-left border border-transparent hover:border-white/10 ${
+                  className={`w-full flex items-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-colors text-left ${
                     sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
                   }`}
                 >
-                  <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
                   </svg>
                   {!sidebarCollapsed && <span>API &amp; Docs</span>}
                 </Link>
               )}
 
-              {!isEnterpriseEmployee && !isPersonalAccount && (
-                <button
-                  type="button"
-                  title="Connect Service"
-                  onClick={() => setAddModalOpen(true)}
-                  className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-all text-left border border-transparent hover:border-white/10 cursor-pointer ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                  }`}
-                >
-                  <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Connect Service</span>}
-                </button>
-              )}
-
               {/* Security & Device Section */}
               {!sidebarCollapsed && (
                 <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Security &amp; MFA
+                  Security
                 </div>
               )}
 
@@ -1344,11 +1328,11 @@ export default function DashboardPage() {
                 type="button"
                 title="Pair Mobile 2FA"
                 onClick={handleOpenPairingModal}
-                className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-all cursor-pointer text-left border border-transparent hover:border-white/10 ${
+                className={`w-full flex items-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-colors cursor-pointer text-left ${
                   sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
                 }`}
               >
-                <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                 </svg>
                 {!sidebarCollapsed && <span>Pair Mobile 2FA</span>}
@@ -1357,37 +1341,15 @@ export default function DashboardPage() {
               <Link
                 href="/download"
                 title="Download Sentinel App"
-                className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-300 hover:text-white font-medium text-xs transition-all text-left border border-transparent hover:border-white/10 ${
+                className={`w-full flex items-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-colors text-left ${
                   sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
                 }`}
               >
-                <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
                 </svg>
                 {!sidebarCollapsed && <span>Download App</span>}
               </Link>
-
-              {/* Billing & Subscription Plan (Admins & Personal Account Owners) */}
-              {(isAdmin || isPersonalAccount) && !sidebarCollapsed && (
-                <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Subscription &amp; Tier
-                </div>
-              )}
-
-              {(isAdmin || isPersonalAccount) && (
-                <Link
-                  href="/pricing"
-                  title="Plan & Billing"
-                  className={`w-full flex items-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-colors text-left ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                  }`}
-                >
-                  <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Plan &amp; Billing</span>}
-                </Link>
-              )}
             </div>
           </div>
 
@@ -1631,8 +1593,8 @@ export default function DashboardPage() {
               </button>
 
               {profileDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-64 rounded-xl bg-slate-950 border border-white/10 shadow-2xl p-3 z-50">
-                  <div className="px-3 py-2 border-b border-white/10 mb-2">
+                <div className="absolute right-0 mt-2 w-64 rounded-xl bg-slate-950 border border-white/10 shadow-2xl p-2.5 z-50">
+                  <div className="px-2.5 py-2 border-b border-white/10 mb-1.5">
                     <p className="text-xs font-semibold text-white truncate">{user?.fullName || displayName}</p>
                     <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
                     <p className="text-[10px] text-slate-500 mt-1 uppercase font-mono">
@@ -1640,156 +1602,126 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  {(isAdmin || isPersonalAccount) && (
-                    <Link
-                      href="/pricing"
-                      onClick={() => setProfileDropdownOpen(false)}
-                      className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
-                    >
-                      <div className="flex items-center gap-2">
-                        <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                        </svg>
-                        <span>Subscription &amp; Plans</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400">Manage</span>
-                    </Link>
-                  )}
+                  {/* Account & Security */}
+                  <div className="space-y-0.5">
+                    <div className="px-2.5 py-1 flex items-center justify-between text-xs">
+                      <span className="text-slate-400 text-[11px]">MFA Status</span>
+                      <span className={`font-medium text-[11px] ${user?.mfaEnabled ? "text-emerald-400" : "text-amber-400"}`}>
+                        {user?.mfaEnabled ? "Active" : "Disabled"}
+                      </span>
+                    </div>
 
-                  {isAdmin && (
-                    <Link
-                      href="/users?tab=transactions"
-                      onClick={() => setProfileDropdownOpen(false)}
-                      className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
-                    >
-                      <div className="flex items-center gap-2">
-                        <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
-                        </svg>
-                        <span>Billing &amp; Invoices</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400">History</span>
-                    </Link>
-                  )}
-
-                  <div className="px-3 py-1 mb-2 flex items-center justify-between text-xs">
-                    <span className="text-slate-400 text-[11px]">MFA Status</span>
-                    <span className={`font-medium px-2 py-0.5 rounded text-[10px] ${user?.mfaEnabled ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30" : "bg-amber-500/10 text-amber-400 border border-amber-500/30"}`}>
-                      {user?.mfaEnabled ? "Active" : "Disabled"}
-                    </span>
-                  </div>
-
-                  {!isEnterpriseEmployee && (
                     <button
                       type="button"
                       onClick={() => {
                         setProfileDropdownOpen(false);
-                        if (isPersonalAccount) setActiveModalTab("vault");
-                        setAddModalOpen(true);
+                        setProfileModalOpen(true);
                       }}
-                      className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer mb-1"
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
                     >
-                      <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                      <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                       </svg>
-                      <span>{isPersonalAccount ? "Add Website to Vault" : "Configure Applications"}</span>
+                      <span>Profile &amp; 2FA Settings</span>
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileDropdownOpen(false);
-                      setProfileModalOpen(true);
-                    }}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer mb-1"
-                  >
-                    <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                    </svg>
-                    <span>Edit Profile &amp; 2FA Channel</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileDropdownOpen(false);
-                      setUserSessionsModalOpen(true);
-                      loadUserSessions();
-                    }}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
-                  >
-                    <div className="flex items-center gap-2">
-                      <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDropdownOpen(false);
+                        setUserSessionsModalOpen(true);
+                        loadUserSessions();
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                       </svg>
-                      <span>Active Sessions &amp; Devices</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-mono">Manage</span>
-                  </button>
+                      <span>Active Sessions</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileDropdownOpen(false);
-                      setChangePasswordError("");
-                      setChangePasswordSuccess("");
-                      setCurrentPasswordInput("");
-                      setNewPasswordInput("");
-                      setConfirmPasswordInput("");
-                      setChangePasswordModalOpen(true);
-                    }}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
-                  >
-                    <div className="flex items-center gap-2">
-                      <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDropdownOpen(false);
+                        setChangePasswordError("");
+                        setChangePasswordSuccess("");
+                        setCurrentPasswordInput("");
+                        setNewPasswordInput("");
+                        setConfirmPasswordInput("");
+                        setChangePasswordModalOpen(true);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                       </svg>
                       <span>Change Password</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-mono">Security</span>
-                  </button>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileDropdownOpen(false);
-                      setAuditFeedModalOpen(true);
-                      loadPersonalAudit();
-                    }}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
-                  >
-                    <div className="flex items-center gap-2">
-                      <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDropdownOpen(false);
+                        setAuditFeedModalOpen(true);
+                        loadPersonalAudit();
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                       </svg>
-                      <span>Security Activity Log</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400 font-mono">Audit</span>
-                  </button>
+                      <span>Security Activity</span>
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileDropdownOpen(false);
-                      setShowExtensionGuideModal(true);
-                    }}
-                    className="w-full px-3 py-2 text-left text-xs text-slate-300 hover:text-white hover:bg-white/5 rounded-lg flex items-center justify-between transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                      </svg>
-                      <span>Autofill Extension</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDropdownOpen(false);
+                        setShowExtensionGuideModal(true);
+                      }}
+                      className="w-full px-2.5 py-1.5 text-left text-xs text-slate-300 hover:text-white hover:bg-white/5 rounded-lg flex items-center justify-between transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                        <span>Autofill Extension</span>
+                      </div>
+                      <span className={`text-[11px] ${isExtensionInstalled ? "text-emerald-400" : "text-slate-400"}`}>
+                        {isExtensionInstalled ? "Active" : "Setup"}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Billing */}
+                  {(isAdmin || isPersonalAccount) && (
+                    <div className="mt-2 pt-2 border-t border-white/10 space-y-0.5">
+                      <Link
+                        href="/pricing"
+                        onClick={() => setProfileDropdownOpen(false)}
+                        className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
+                      >
+                        <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                        </svg>
+                        <span>Plans &amp; Subscription</span>
+                      </Link>
+
+                      {isAdmin && (
+                        <Link
+                          href="/users?tab=transactions"
+                          onClick={() => setProfileDropdownOpen(false)}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
+                          </svg>
+                          <span>Billing &amp; Invoices</span>
+                        </Link>
+                      )}
                     </div>
-                    <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                      isExtensionInstalled
-                        ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                        : "bg-amber-500/10 text-amber-400 border border-amber-500/30"
-                    }`}>
-                      {isExtensionInstalled ? "Active" : "Install"}
-                    </span>
-                  </button>
+                  )}
 
             {user?.mfaEnabled ? (
                     <>
@@ -2362,7 +2294,7 @@ export default function DashboardPage() {
                     <span>Secure Password Vault & Out-of-Band Push Gate</span>
                   </div>
                   <p className="text-[11px] text-slate-400 leading-relaxed">
-                    Store account credentials for external platforms like Facebook, GitHub, or Gmail. Credentials are encrypted at rest with AES-256 and remain locked until approved via Sentinel Mobile push (YES / NO) or TOTP.
+                    Store account credentials for external platforms like Facebook, GitHub, or Gmail. Credentials are encrypted at rest with AES-256 and remain locked until approved via Sentinel Mobile push notification or TOTP.
                   </p>
                 </div>
 
@@ -2494,7 +2426,7 @@ export default function DashboardPage() {
                     className="w-4 h-4 rounded border-slate-700 bg-slate-900 text-cyan-400 accent-cyan-500 cursor-pointer"
                   />
                   <label htmlFor="vaultEnforceMfa" className="text-xs text-slate-300 cursor-pointer select-none">
-                    Require Sentinel Push Verification (YES / NO) before unlocking credentials
+                    Require Sentinel Push Verification before unlocking credentials
                   </label>
                 </div>
 
@@ -2975,7 +2907,7 @@ export default function DashboardPage() {
                       }`}
                     >
                       <div className="font-semibold text-xs text-white">Authenticator App</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">TOTP &amp; Push YES / NO approval</div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">TOTP &amp; Push notification approval</div>
                     </button>
                     <button
                       type="button"
@@ -3619,12 +3551,12 @@ export default function DashboardPage() {
             {serviceApprovalModal.status === "PENDING" && (
               <div className="mt-4 space-y-4">
                 <div className="p-3.5 rounded-xl bg-slate-900 border border-white/10 text-center space-y-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Mobile Push Approval</span>
-                  <div className="text-lg font-extrabold text-cyan-300 font-mono tracking-wider py-1">
-                    YES / NO PROMPT SENT
+                  <span className="text-[10px] uppercase font-semibold text-slate-400 tracking-wider">Mobile Push Verification</span>
+                  <div className="text-base font-semibold text-white py-1">
+                    Approval Request Sent
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    Open your paired <strong>Sentinel Authenticator</strong> mobile app and tap <strong className="text-cyan-300">YES</strong> to approve this request.
+                    Check your paired <strong>Sentinel Authenticator</strong> app to approve or deny this sign-in request.
                   </p>
                 </div>
 
