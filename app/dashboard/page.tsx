@@ -8,7 +8,7 @@ import { AppIntegration, IntegrationType } from "@/types/integration";
 import { getStoredSession, updateStoredUser, clearSession } from "@/lib/session";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
-import WorkspaceSidebar, { readSidebarAutoHide, writeSidebarAutoHide } from "@/components/WorkspaceSidebar";
+import WorkspaceSidebar from "@/components/WorkspaceSidebar";
 import { useMfa } from "@/hooks/useMfa";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { resolveServiceUrl } from "@/lib/integrations";
@@ -46,11 +46,6 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const [autoHideSidebar, setAutoHideSidebar] = useState(true);
-
-  useEffect(() => {
-    setAutoHideSidebar(readSidebarAutoHide());
-  }, []);
 
   // Gateway Connectivity & Standby Detection
   const [gatewayStatus, setGatewayStatus] = useState<"checking" | "online" | "cold_starting" | "offline">("checking");
@@ -2717,37 +2712,6 @@ export default function DashboardPage() {
                   </div>
                 </div>
               )}
-
-              {/* Workspace Preferences */}
-              <div className="pt-2 border-t border-white/10">
-                <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-slate-900 border border-white/10">
-                  <div>
-                    <div className="text-xs font-medium text-white">Auto-hide sidebar</div>
-                    <div className="text-[11px] text-slate-400">
-                      Keep left navigation collapsed and expand on hover
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoHideSidebar}
-                    onClick={() => {
-                      const next = !autoHideSidebar;
-                      setAutoHideSidebar(next);
-                      writeSidebarAutoHide(next);
-                    }}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                      autoHideSidebar ? "bg-cyan-500" : "bg-slate-700"
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                        autoHideSidebar ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
                 <button
