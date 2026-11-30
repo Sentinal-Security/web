@@ -23,6 +23,7 @@ import { SecurityAuditPanel } from "@/components/SecurityAuditPanel";
 import { AdminTransactionsPanel } from "@/components/AdminTransactionsPanel";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
+import WorkspaceSidebar, { readSidebarAutoHide, writeSidebarAutoHide } from "@/components/WorkspaceSidebar";
 import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
 import { InactivityWarningModal } from "@/components/session/InactivityWarningModal";
 
@@ -49,6 +50,12 @@ export default function UserManagementPage() {
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [autoHideSidebar, setAutoHideSidebar] = useState(true);
+
+  useEffect(() => {
+    setAutoHideSidebar(readSidebarAutoHide());
+  }, []);
 
   // Authentication & Guard
   const [adminViewTab, setAdminViewTab] = useState<"directory" | "sessions" | "policy" | "audit" | "transactions">("directory");
@@ -676,31 +683,37 @@ export default function UserManagementPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#030712] text-slate-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-black">
+    <div className="min-h-screen w-full relative flex bg-[#030712] text-slate-100 font-sans selection:bg-cyan-500 selection:text-black">
+      <WorkspaceSidebar
+        activeSection={adminViewTab === "audit" ? "audit" : "users"}
+        user={currentUser}
+        sidebarOpen={sidebarOpen}
+        onCloseMobile={() => setSidebarOpen(false)}
+        onSelectUsersTab={(tab) => setAdminViewTab(tab === "users" ? "directory" : "audit")}
+        onLogout={handleSignOut}
+      />
+      <div className="flex-1 min-w-0 flex flex-col">
       {/* Top Enterprise Bar */}
-      <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-md border-b border-cyan-500/20 px-6 sm:px-10 py-3.5 flex items-center justify-between no-print">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:border-cyan-400 transition-all">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                />
-              </svg>
-            </div>
-            <span className="font-bold text-white tracking-tight text-base group-hover:text-cyan-400 transition-colors">
-              Sentinel{" "}
-              <span className="text-cyan-400 font-normal text-xs uppercase ml-1 px-1.5 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30">
-                IAM Governance
-              </span>
-            </span>
-          </Link>
-
-          <span className="text-slate-600 hidden sm:inline">/</span>
-          <span className="text-xs font-semibold text-slate-300 hidden sm:inline">
-            User Directory & Access Provisioning
+      <header className="sticky top-0 z-30 bg-black/80 backdrop-blur-md border-b border-cyan-500/20 px-6 sm:px-10 py-3.5 flex items-center justify-between no-print">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open navigation menu"
+            className="md:hidden p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <span className="text-xs font-semibold text-slate-300">
+            {adminViewTab === "audit"
+              ? "Audit Logs"
+              : adminViewTab === "transactions"
+              ? "Billing & Invoices"
+              : adminViewTab === "sessions"
+              ? "Active Sessions"
+              : "User Directory & Access Provisioning"}
           </span>
         </div>
 
@@ -2204,6 +2217,37 @@ export default function UserManagementPage() {
                 />
               </div>
 
+              {/* Workspace Preferences */}
+              <div className="pt-2 border-t border-white/10">
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-900 border border-white/10">
+                  <div>
+                    <div className="text-xs font-medium text-white">Auto-hide sidebar</div>
+                    <div className="text-[11px] text-slate-400">
+                      Keep left navigation collapsed and expand on hover
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoHideSidebar}
+                    onClick={() => {
+                      const next = !autoHideSidebar;
+                      setAutoHideSidebar(next);
+                      writeSidebarAutoHide(next);
+                    }}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                      autoHideSidebar ? "bg-cyan-500" : "bg-slate-700"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                        autoHideSidebar ? "translate-x-4" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
                 <button
                   type="button"
@@ -2397,6 +2441,7 @@ export default function UserManagementPage() {
         onExtend={extendInactivitySession}
         onLogout={handleSignOut}
       />
+      </div>
     </div>
   );
 }
