@@ -4,27 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { User } from "@/types/auth";
 
-export const SIDEBAR_AUTO_HIDE_KEY = "sentinel_sidebar_auto_hide";
-export const SIDEBAR_COLLAPSED_KEY = "sentinel_sidebar_collapsed";
-export const SIDEBAR_PREFS_EVENT = "SENTINEL_SIDEBAR_PREFS";
-
-export function readSidebarAutoHide(): boolean {
-  if (typeof window === "undefined") return true;
-  try {
-    const raw = localStorage.getItem(SIDEBAR_AUTO_HIDE_KEY);
-    return raw === null ? true : raw === "true";
-  } catch {
-    return true;
-  }
-}
-
-export function writeSidebarAutoHide(enabled: boolean): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(SIDEBAR_AUTO_HIDE_KEY, String(enabled));
-    window.dispatchEvent(new CustomEvent(SIDEBAR_PREFS_EVENT, { detail: { autoHide: enabled } }));
-  } catch {}
-}
+export const SIDEBAR_PINNED_KEY = "sentinel_sidebar_pinned";
 
 interface WorkspaceSidebarProps {
   activeSection: "applications" | "users" | "audit";
@@ -45,52 +25,28 @@ export default function WorkspaceSidebar({
   onOpenPairingModal,
   onLogout,
 }: WorkspaceSidebarProps) {
-  const [autoHide, setAutoHide] = useState(true);
-  const [manualCollapsed, setManualCollapsed] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
+  const [pinned, setPinned] = useState(true);
 
   useEffect(() => {
-    setAutoHide(readSidebarAutoHide());
     try {
-      const savedCollapsed = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
-      if (savedCollapsed !== null) {
-        setManualCollapsed(savedCollapsed === "true");
+      const saved = localStorage.getItem(SIDEBAR_PINNED_KEY);
+      if (saved !== null) {
+        setPinned(saved === "true");
       }
     } catch {}
-
-    const handlePrefsUpdate = (ev: Event) => {
-      const custom = ev as CustomEvent<{ autoHide?: boolean }>;
-      if (typeof custom.detail?.autoHide === "boolean") {
-        setAutoHide(custom.detail.autoHide);
-      } else {
-        setAutoHide(readSidebarAutoHide());
-      }
-    };
-
-    window.addEventListener(SIDEBAR_PREFS_EVENT, handlePrefsUpdate);
-    return () => window.removeEventListener(SIDEBAR_PREFS_EVENT, handlePrefsUpdate);
   }, []);
 
-  const toggleManualCollapsed = () => {
-    if (autoHide) {
-      writeSidebarAutoHide(false);
-      setAutoHide(false);
-      setManualCollapsed(false);
-      try {
-        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, "false");
-      } catch {}
-      return;
-    }
-    setManualCollapsed((prev) => {
+  const togglePinned = () => {
+    setPinned((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+        localStorage.setItem(SIDEBAR_PINNED_KEY, String(next));
       } catch {}
       return next;
     });
   };
 
-  const effectiveCollapsed = sidebarOpen ? false : autoHide ? !isHovered : manualCollapsed;
+  const effectiveCollapsed = sidebarOpen ? false : !pinned;
 
   const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
   const isPersonalAccount = (user?.company || "").toLowerCase() === "personal";
@@ -108,12 +64,6 @@ export default function WorkspaceSidebar({
 
       {/* Left Sidebar */}
       <aside
-        onMouseEnter={() => {
-          if (autoHide) setIsHovered(true);
-        }}
-        onMouseLeave={() => {
-          if (autoHide) setIsHovered(false);
-        }}
         className={`fixed md:relative inset-y-0 left-0 z-40 bg-slate-950 md:bg-[#070b16] self-stretch min-h-screen shrink-0 border-r border-white/10 transition-all duration-200 ease-in-out ${
           effectiveCollapsed ? "w-16 md:w-16" : "w-64 sm:w-72 md:w-[260px]"
         } ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
@@ -157,25 +107,18 @@ export default function WorkspaceSidebar({
 
               <button
                 type="button"
-                onClick={toggleManualCollapsed}
-                title={
-                  autoHide
-                    ? "Pin sidebar open (disable auto-hide)"
-                    : effectiveCollapsed
-                    ? "Expand sidebar navigation"
-                    : "Minimize sidebar navigation"
-                }
-                className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                onClick={togglePinned}
+                title={pinned ? "Unpin sidebar" : "Pin sidebar"}
+                aria-pressed={pinned}
+                className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                  pinned
+                    ? "bg-white/10 border-white/20 text-white hover:bg-white/15"
+                    : "bg-white/5 border-white/10 text-slate-400 hover:text-white hover:bg-white/10"
+                }`}
               >
-                {effectiveCollapsed ? (
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-                  </svg>
-                ) : (
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-                  </svg>
-                )}
+                <svg className={`w-3.5 h-3.5 transition-transform ${pinned ? "" : "-rotate-45"}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 5l14 14M12 4v6m0 0l4 4H8l4-4zm0 4v8" />
+                </svg>
               </button>
             </div>
 

@@ -23,7 +23,7 @@ import { SecurityAuditPanel } from "@/components/SecurityAuditPanel";
 import { AdminTransactionsPanel } from "@/components/AdminTransactionsPanel";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
-import WorkspaceSidebar, { readSidebarAutoHide, writeSidebarAutoHide } from "@/components/WorkspaceSidebar";
+import WorkspaceSidebar from "@/components/WorkspaceSidebar";
 import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
 import { InactivityWarningModal } from "@/components/session/InactivityWarningModal";
 
@@ -51,11 +51,6 @@ export default function UserManagementPage() {
   const [profileSuccess, setProfileSuccess] = useState("");
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [autoHideSidebar, setAutoHideSidebar] = useState(true);
-
-  useEffect(() => {
-    setAutoHideSidebar(readSidebarAutoHide());
-  }, []);
 
   // Authentication & Guard
   const [adminViewTab, setAdminViewTab] = useState<"directory" | "sessions" | "policy" | "audit" | "transactions">("directory");
@@ -2215,37 +2210,6 @@ export default function UserManagementPage() {
                   disabled
                   className="w-full px-3 py-2 rounded-xl bg-slate-900/60 border border-white/5 text-xs text-slate-400 outline-none cursor-not-allowed select-none"
                 />
-              </div>
-
-              {/* Workspace Preferences */}
-              <div className="pt-2 border-t border-white/10">
-                <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-900 border border-white/10">
-                  <div>
-                    <div className="text-xs font-medium text-white">Auto-hide sidebar</div>
-                    <div className="text-[11px] text-slate-400">
-                      Keep left navigation collapsed and expand on hover
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoHideSidebar}
-                    onClick={() => {
-                      const next = !autoHideSidebar;
-                      setAutoHideSidebar(next);
-                      writeSidebarAutoHide(next);
-                    }}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
-                      autoHideSidebar ? "bg-cyan-500" : "bg-slate-700"
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                        autoHideSidebar ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    />
-                  </button>
-                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
