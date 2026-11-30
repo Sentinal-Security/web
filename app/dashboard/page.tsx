@@ -672,15 +672,22 @@ export default function DashboardPage() {
   useEffect(() => {
     try {
       const raw = localStorage.getItem("sentinel_impersonated_session");
+      const activeToken = getStoredSession()?.token;
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed?.impersonated) {
+        const tokenMatches = !parsed?.token || (activeToken && parsed.token === activeToken);
+        const emailMatches =
+          !parsed?.targetEmail ||
+          !user?.email ||
+          parsed.targetEmail.toLowerCase() === user.email.toLowerCase();
+        if (parsed?.impersonated && tokenMatches && emailMatches) {
           setImpersonationNotice({
             active: true,
             targetEmail: parsed.targetEmail || user?.email || "User",
           });
           return;
         }
+        localStorage.removeItem("sentinel_impersonated_session");
       }
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
@@ -689,8 +696,10 @@ export default function DashboardPage() {
             active: true,
             targetEmail: user?.email || "User",
           });
+          return;
         }
       }
+      setImpersonationNotice(null);
     } catch {}
   }, [user]);
 

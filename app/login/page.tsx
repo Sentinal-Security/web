@@ -193,6 +193,7 @@ function LoginPageContent() {
                 impersonated: true,
                 targetEmail: res.email,
                 targetUserId: res.userId,
+                token: impersonateToken,
                 timestamp: Date.now(),
               })
             );
