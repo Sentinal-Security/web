@@ -8,6 +8,7 @@ import { AppIntegration, IntegrationType } from "@/types/integration";
 import { getStoredSession, updateStoredUser, clearSession } from "@/lib/session";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
+import WorkspaceSidebar, { readSidebarAutoHide, writeSidebarAutoHide } from "@/components/WorkspaceSidebar";
 import { useMfa } from "@/hooks/useMfa";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { resolveServiceUrl } from "@/lib/integrations";
@@ -45,28 +46,11 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-
-  // Sidebar Collapse State
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [autoHideSidebar, setAutoHideSidebar] = useState(true);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("sentinel_sidebar_collapsed");
-      if (saved !== null) {
-        setSidebarCollapsed(saved === "true");
-      }
-    } catch {}
+    setAutoHideSidebar(readSidebarAutoHide());
   }, []);
-
-  const toggleSidebarCollapsed = () => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("sentinel_sidebar_collapsed", String(next));
-      } catch {}
-      return next;
-    });
-  };
 
   // Gateway Connectivity & Standby Detection
   const [gatewayStatus, setGatewayStatus] = useState<"checking" | "online" | "cold_starting" | "offline">("checking");
@@ -1184,215 +1168,14 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen w-full relative flex text-white font-sans antialiased selection:bg-cyan-500/30 selection:text-white bg-[#050811]">
-      {/* Mobile Sidebar Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 md:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Left Sidebar */}
-      <aside
-        className={`fixed md:relative inset-y-0 left-0 z-40 bg-slate-950 md:bg-[#070b16] self-stretch min-h-screen shrink-0 border-r border-white/10 transition-all duration-300 ease-in-out ${
-          sidebarCollapsed ? "w-16 md:w-16" : "w-64 sm:w-72 md:w-[260px]"
-        } ${sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
-      >
-        <div className={`sticky top-0 flex flex-col justify-between h-screen pt-6 pb-6 w-full ${sidebarCollapsed ? "px-2" : "px-4 sm:px-5"}`}>
-          <div>
-            {/* Brand Logo & Collapse Toggle */}
-            <div className={`flex items-center select-none mb-6 ${sidebarCollapsed ? "flex-col gap-3 justify-center" : "justify-between px-2"}`}>
-              <div className="flex items-center gap-3 min-w-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/logo.png"
-                  alt="Sentinel Logo"
-                  className="w-8 h-8 rounded-lg object-contain shrink-0"
-                />
-                {!sidebarCollapsed && (
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-sm font-semibold tracking-tight text-white truncate">
-                      Sentinel IAM
-                    </span>
-                    <span className="text-[11px] text-slate-400 truncate">
-                      {isAdmin ? (user?.company ? `@${user.company} · Admin` : "Admin Console") : (user?.company ? `@${user.company}` : "Workspace")}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Minimize / Expand Toggle Button */}
-              <button
-                type="button"
-                onClick={toggleSidebarCollapsed}
-                title={sidebarCollapsed ? "Expand sidebar navigation" : "Minimize sidebar navigation"}
-                className="w-7 h-7 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-              >
-                {sidebarCollapsed ? (
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-                  </svg>
-                ) : (
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-                  </svg>
-                )}
-              </button>
-            </div>
-
-            {/* Primary Navigation */}
-            <div className="w-full space-y-1">
-              {!sidebarCollapsed && (
-                <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Workspace
-                </div>
-              )}
-
-              {/* Applications / Launchpad */}
-              <button
-                type="button"
-                title="Applications"
-                onClick={() => setSidebarOpen(false)}
-                className={`w-full flex items-center rounded-xl bg-white/5 border border-white/10 text-white font-medium text-xs transition-all cursor-pointer text-left ${
-                  sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                }`}
-              >
-                <svg
-                  className="w-4 h-4 text-cyan-400 shrink-0"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="2" y="3" width="20" height="15" rx="2" />
-                  <path d="M6 14l3.5-4.5 3 3 4-5" />
-                </svg>
-                {!sidebarCollapsed && <span>{isPersonalAccount ? "Password Vault" : "Applications"}</span>}
-              </button>
-
-              {/* User Directory (Admin only) */}
-              {isAdmin && (
-                <Link
-                  href="/users"
-                  title="User Directory"
-                  className={`w-full flex items-center rounded-lg text-xs font-medium transition-colors text-left text-slate-400 hover:text-white hover:bg-white/5 ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                  }`}
-                >
-                  <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                  </svg>
-                  {!sidebarCollapsed && <span>User Directory</span>}
-                </Link>
-              )}
-
-              {/* Audit Logs (Admin only) */}
-              {isAdmin && (
-                <Link
-                  href="/users?tab=audit"
-                  title="Audit Logs"
-                  className={`w-full flex items-center rounded-lg text-xs font-medium transition-colors text-left text-slate-400 hover:text-white hover:bg-white/5 ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                  }`}
-                >
-                  <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Audit Logs</span>}
-                </Link>
-              )}
-
-              {/* Developer & Integration Section */}
-              {!isEnterpriseEmployee && !isPersonalAccount && !sidebarCollapsed && (
-                <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Developer
-                </div>
-              )}
-
-              {!isEnterpriseEmployee && !isPersonalAccount && (
-                <Link
-                  href="/docs"
-                  title="API & Documentation"
-                  className={`w-full flex items-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-colors text-left ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                  }`}
-                >
-                  <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-                  </svg>
-                  {!sidebarCollapsed && <span>API &amp; Docs</span>}
-                </Link>
-              )}
-
-              {/* Security & Device Section */}
-              {!sidebarCollapsed && (
-                <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                  Security
-                </div>
-              )}
-
-              <button
-                type="button"
-                title="Pair Mobile 2FA"
-                onClick={handleOpenPairingModal}
-                className={`w-full flex items-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-colors cursor-pointer text-left ${
-                  sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                }`}
-              >
-                <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-                {!sidebarCollapsed && <span>Pair Mobile 2FA</span>}
-              </button>
-
-              <Link
-                href="/download"
-                title="Download Sentinel App"
-                className={`w-full flex items-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-colors text-left ${
-                  sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
-                }`}
-              >
-                <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
-                </svg>
-                {!sidebarCollapsed && <span>Download App</span>}
-              </Link>
-            </div>
-          </div>
-
-          {/* Bottom Utility Area */}
-          <div className="pt-3 border-t border-white/10 space-y-1">
-            <Link
-              href="/terms"
-              title="Terms & Agreements"
-              className={`w-full flex items-center rounded-xl text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors text-xs font-medium ${
-                sidebarCollapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
-              }`}
-            >
-              <svg className="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              {!sidebarCollapsed && <span>Terms &amp; Agreements</span>}
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Sign out"
-              className={`w-full flex items-center rounded-xl hover:bg-rose-500/10 text-slate-400 hover:text-rose-400 transition-colors text-xs font-medium cursor-pointer ${
-                sidebarCollapsed ? "justify-center p-2.5" : "gap-2.5 px-3 py-2"
-              }`}
-            >
-              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-              </svg>
-              {!sidebarCollapsed && <span>Sign out</span>}
-            </button>
-          </div>
-        </div>
-      </aside>
+      <WorkspaceSidebar
+        activeSection="applications"
+        user={user}
+        sidebarOpen={sidebarOpen}
+        onCloseMobile={() => setSidebarOpen(false)}
+        onOpenPairingModal={handleOpenPairingModal}
+        onLogout={handleLogout}
+      />
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 px-4 sm:px-6 lg:px-8 pt-6 pb-8">
@@ -2439,7 +2222,7 @@ export default function DashboardPage() {
                   </label>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
                   <button
                     type="button"
                     onClick={() => setAddModalOpen(false)}
@@ -2564,7 +2347,7 @@ export default function DashboardPage() {
                   </label>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
                   <button
                     type="button"
                     onClick={() => setAddModalOpen(false)}
@@ -2934,6 +2717,37 @@ export default function DashboardPage() {
                   </div>
                 </div>
               )}
+
+              {/* Workspace Preferences */}
+              <div className="pt-2 border-t border-white/10">
+                <div className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-slate-900 border border-white/10">
+                  <div>
+                    <div className="text-xs font-medium text-white">Auto-hide sidebar</div>
+                    <div className="text-[11px] text-slate-400">
+                      Keep left navigation collapsed and expand on hover
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoHideSidebar}
+                    onClick={() => {
+                      const next = !autoHideSidebar;
+                      setAutoHideSidebar(next);
+                      writeSidebarAutoHide(next);
+                    }}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                      autoHideSidebar ? "bg-cyan-500" : "bg-slate-700"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                        autoHideSidebar ? "translate-x-4" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
                 <button
