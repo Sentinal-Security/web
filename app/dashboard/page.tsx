@@ -1202,18 +1202,12 @@ export default function DashboardPage() {
                 />
                 {!sidebarCollapsed && (
                   <div className="flex flex-col min-w-0">
-                    <span className="text-base font-bold tracking-wider text-white truncate font-orbitron">
+                    <span className="text-sm font-semibold tracking-tight text-white truncate">
                       Sentinel IAM
                     </span>
-                    {isAdmin ? (
-                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-purple-500/10 border border-purple-500/20 text-purple-300 font-semibold uppercase tracking-wider w-max mt-0.5">
-                        Administrator
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-slate-400 truncate font-mono">
-                        {user?.company ? `@${user.company}` : "Employee Portal"}
-                      </span>
-                    )}
+                    <span className="text-[11px] text-slate-400 truncate">
+                      {isAdmin ? (user?.company ? `@${user.company} · Admin` : "Admin Console") : (user?.company ? `@${user.company}` : "Workspace")}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1274,16 +1268,14 @@ export default function DashboardPage() {
                 <Link
                   href="/users"
                   title="User Directory"
-                  className={`w-full flex items-center rounded-xl text-xs font-medium transition-all text-left border border-transparent hover:border-white/10 text-slate-400 hover:text-white hover:bg-white/5 ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "justify-between px-3 py-2"
+                  className={`w-full flex items-center rounded-lg text-xs font-medium transition-colors text-left text-slate-400 hover:text-white hover:bg-white/5 ${
+                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
                   }`}
                 >
-                  <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "gap-3"}`}>
-                    <svg className="w-4 h-4 text-purple-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                    </svg>
-                    {!sidebarCollapsed && <span>User Directory</span>}
-                  </div>
+                  <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>User Directory</span>}
                 </Link>
               )}
 
@@ -1292,44 +1284,14 @@ export default function DashboardPage() {
                 <Link
                   href="/users?tab=audit"
                   title="Audit Logs"
-                  className={`w-full flex items-center rounded-xl text-xs font-medium transition-all text-left border border-transparent hover:border-white/10 text-slate-400 hover:text-white hover:bg-white/5 ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "justify-between px-3 py-2"
+                  className={`w-full flex items-center rounded-lg text-xs font-medium transition-colors text-left text-slate-400 hover:text-white hover:bg-white/5 ${
+                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
                   }`}
                 >
-                  <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "gap-3"}`}>
-                    <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    {!sidebarCollapsed && <span>Audit Logs</span>}
-                  </div>
-                  {!sidebarCollapsed && (
-                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-400 border border-cyan-800">
-                      Live
-                    </span>
-                  )}
-                </Link>
-              )}
-
-              {/* Transaction Records (Admin only) */}
-              {isAdmin && (
-                <Link
-                  href="/users?tab=transactions"
-                  title="Transaction Records"
-                  className={`w-full flex items-center rounded-xl text-xs font-medium transition-all text-left border border-transparent hover:border-white/10 text-slate-400 hover:text-white hover:bg-white/5 ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "justify-between px-3 py-2"
-                  }`}
-                >
-                  <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "gap-3"}`}>
-                    <svg className="w-4 h-4 text-cyan-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
-                    </svg>
-                    {!sidebarCollapsed && <span>Transaction Records</span>}
-                  </div>
-                  {!sidebarCollapsed && (
-                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">
-                      Invoices
-                    </span>
-                  )}
+                  <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Audit Logs</span>}
                 </Link>
               )}
 
@@ -1416,21 +1378,14 @@ export default function DashboardPage() {
                 <Link
                   href="/pricing"
                   title="Plan & Billing"
-                  className={`w-full flex items-center rounded-xl hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-all text-left border border-transparent hover:border-white/10 ${
-                    sidebarCollapsed ? "justify-center p-2.5" : "justify-between px-3 py-2"
+                  className={`w-full flex items-center rounded-lg hover:bg-white/5 text-slate-400 hover:text-white font-medium text-xs transition-colors text-left ${
+                    sidebarCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"
                   }`}
                 >
-                  <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "gap-3"}`}>
-                    <svg className="w-4 h-4 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                    </svg>
-                    {!sidebarCollapsed && <span>Plan &amp; Billing</span>}
-                  </div>
-                  {!sidebarCollapsed && (
-                    <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 uppercase font-bold">
-                      {user?.subscriptionTier || "COMMUNITY"}
-                    </span>
-                  )}
+                  <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Plan &amp; Billing</span>}
                 </Link>
               )}
             </div>
@@ -1634,8 +1589,8 @@ export default function DashboardPage() {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <ThemeToggleButton />
-            {/* Gateway Status Badge */}
-            <div className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/60 border border-white/10 text-[11px] text-slate-300 font-mono">
+            {/* Gateway Status */}
+            <div className="hidden lg:inline-flex items-center gap-1.5 px-2 py-1 text-[11px] text-slate-400 font-mono">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
                   gatewayStatus === "online"
@@ -1645,38 +1600,16 @@ export default function DashboardPage() {
                     : "bg-red-400"
                 }`}
               />
-              <span className="text-slate-400">Gateway:</span>
-              <span
-                className={
-                  gatewayStatus === "online"
-                    ? "text-emerald-400"
-                    : gatewayStatus === "cold_starting"
-                    ? "text-amber-300"
-                    : "text-red-400"
-                }
-              >
+              <span>
                 {gatewayStatus === "online"
                   ? gatewayLatency
                     ? `${gatewayLatency}ms`
                     : "Online"
                   : gatewayStatus === "cold_starting"
-                  ? "Standby Wake"
+                  ? "Waking"
                   : "Offline"}
               </span>
             </div>
-
-            {!isEnterpriseEmployee && !isPersonalAccount && (
-              <button
-                type="button"
-                onClick={() => setAddModalOpen(true)}
-                className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer"
-              >
-                <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Configure Apps</span>
-              </button>
-            )}
 
             {/* Profile Dropdown */}
             <div className="relative">
@@ -1702,14 +1635,9 @@ export default function DashboardPage() {
                   <div className="px-3 py-2 border-b border-white/10 mb-2">
                     <p className="text-xs font-semibold text-white truncate">{user?.fullName || displayName}</p>
                     <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
-                    <div className="flex items-center justify-between mt-1">
-                      <span className="text-[10px] text-purple-400 uppercase font-mono font-medium">
-                        Role: {user?.role || "USER"}
-                      </span>
-                      <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 uppercase font-bold">
-                        {user?.subscriptionTier || "COMMUNITY"}
-                      </span>
-                    </div>
+                    <p className="text-[10px] text-slate-500 mt-1 uppercase font-mono">
+                      {user?.role || "USER"} &middot; {user?.subscriptionTier || "COMMUNITY"}
+                    </p>
                   </div>
 
                   {(isAdmin || isPersonalAccount) && (
@@ -1719,12 +1647,28 @@ export default function DashboardPage() {
                       className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
                     >
                       <div className="flex items-center gap-2">
-                        <svg className="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                         </svg>
                         <span>Subscription &amp; Plans</span>
                       </div>
-                      <span className="text-[10px] text-cyan-400 font-medium">Manage</span>
+                      <span className="text-[10px] text-slate-400">Manage</span>
+                    </Link>
+                  )}
+
+                  {isAdmin && (
+                    <Link
+                      href="/users?tab=transactions"
+                      onClick={() => setProfileDropdownOpen(false)}
+                      className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between cursor-pointer mb-1"
+                    >
+                      <div className="flex items-center gap-2">
+                        <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
+                        </svg>
+                        <span>Billing &amp; Invoices</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400">History</span>
                     </Link>
                   )}
 
@@ -1920,8 +1864,8 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        {/* Consolidated Section Header & Actions */}
-        <div className="mt-6 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/5">
+        {/* Section Header & Actions */}
+        <div className="mt-6 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-lg font-semibold text-white tracking-tight">
@@ -1931,42 +1875,20 @@ export default function DashboardPage() {
                   ? "My Apps"
                   : "Organization Applications"}
               </h1>
-              {gatewayStatus === "offline" ? (
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-red-500/10 border border-red-500/30 text-red-300 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
-                  <span>System Offline</span>
-                </span>
-              ) : gatewayStatus === "cold_starting" ? (
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-amber-500/10 border border-amber-500/30 text-amber-300 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                  <span>Reconnecting ({coldStartSeconds}s)</span>
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-white/5 border border-white/10 text-slate-300 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-                  <span>{apps.length} {apps.length === 1 ? "app" : "apps"}</span>
-                </span>
+              {gatewayStatus === "offline" && (
+                <span className="text-[11px] font-mono text-red-400">Offline</span>
               )}
-              {isPersonalAccount ? (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 font-semibold uppercase">
-                  Personal
-                </span>
-              ) : isAdmin ? (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/10 border border-purple-400/30 text-purple-300 font-semibold uppercase">
-                  Admin
-                </span>
-              ) : isEnterpriseEmployee ? (
-                <span className="text-[10px] px-2 py-0.5 rounded bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 font-semibold uppercase font-mono">
-                  Managed by Admin
-                </span>
-              ) : null}
+              {gatewayStatus === "cold_starting" && (
+                <span className="text-[11px] font-mono text-amber-400">Reconnecting ({coldStartSeconds}s)</span>
+              )}
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
+              {apps.length} {apps.length === 1 ? "application" : "applications"} &middot;{" "}
               {isPersonalAccount
-                ? "Your private password manager & connected accounts"
+                ? "Private password manager & connected accounts"
                 : isEnterpriseEmployee
-                ? `Apps assigned to you (${user?.company})`
-                : `Enterprise single sign-on directory for ${user?.email || "internal tenant"}`}
+                ? `Assigned to ${user?.company}`
+                : user?.email || "Internal tenant"}
             </p>
           </div>
 
@@ -1977,7 +1899,7 @@ export default function DashboardPage() {
                 onClick={() => loadServices()}
                 disabled={servicesLoading}
                 title="Sync assigned workstation services from organization IT directory"
-                className="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
               >
                 <svg className={`w-3.5 h-3.5 ${servicesLoading ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -1995,25 +1917,10 @@ export default function DashboardPage() {
                   ? "Sentinel Autofill Bridge Extension is active and connected"
                   : "Install Sentinel Autofill Bridge Extension for Chrome or Firefox"
               }
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
-                isExtensionInstalled
-                  ? "bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 text-emerald-300"
-                  : "bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300"
-              }`}
+              className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
             >
-              {isExtensionInstalled ? (
-                <>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                  <span>Extension Active</span>
-                </>
-              ) : (
-                <>
-                  <svg className="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                  </svg>
-                  <span>Install Extension</span>
-                </>
-              )}
+              <span className={`w-1.5 h-1.5 rounded-full ${isExtensionInstalled ? "bg-emerald-400" : "bg-slate-400"}`} />
+              <span>{isExtensionInstalled ? "Extension Active" : "Install Extension"}</span>
             </button>
 
             {user?.mfaEnabled ? (
@@ -2023,7 +1930,7 @@ export default function DashboardPage() {
                   setDisableError("");
                   setDisableModalOpen(true);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20 text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
                 title="2-Factor Authentication is active. Click to disable."
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -2033,42 +1940,28 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={handleOpenPairingModal}
-                className="px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:bg-amber-500/20 text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
                 title="2-Factor Authentication is disabled. Click to pair device."
               >
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                <span>2FA: OFF (Pair)</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                <span>2FA: OFF</span>
               </button>
             )}
 
             {!isEnterpriseEmployee && (
-              <>
-                {!isPersonalAccount && (
-                  <Link
-                    href="/docs"
-                    className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-colors flex items-center gap-1.5"
-                  >
-                    <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-                    </svg>
-                    <span>API Docs</span>
-                  </Link>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isPersonalAccount) setActiveModalTab("vault");
-                    setAddModalOpen(true);
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                  </svg>
-                  <span>{isPersonalAccount ? "Add Website" : "Add Application"}</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPersonalAccount) setActiveModalTab("vault");
+                  setAddModalOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>{isPersonalAccount ? "Add Website" : "Add Application"}</span>
+              </button>
             )}
           </div>
         </div>
@@ -2098,22 +1991,17 @@ export default function DashboardPage() {
             )}
           </div>
         ) : filteredApps.length === 0 ? (
-          /* Clean Empty State */
-          <div className="flex-1 flex flex-col items-center justify-center p-8 sm:p-12 rounded-xl bg-slate-900/20 border border-dashed border-white/10 text-center min-h-[300px]">
-            <div className="w-10 h-10 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-slate-400 mb-3">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-              </svg>
-            </div>
-            <h3 className="text-sm font-semibold text-white tracking-tight">
-              {isEnterpriseEmployee ? "No Workstation Services Assigned" : "No Applications Configured"}
+          /* Minimal Empty State */
+          <div className="flex-1 flex flex-col items-center justify-center p-8 sm:p-12 rounded-lg bg-white/[0.02] border border-white/10 text-center min-h-[280px]">
+            <h3 className="text-sm font-semibold text-white">
+              {isEnterpriseEmployee ? "No assigned apps" : "No applications yet"}
             </h3>
-            <p className="text-xs text-slate-400 max-w-sm mt-1 leading-relaxed">
+            <p className="text-xs text-slate-400 max-w-sm mt-1">
               {isEnterpriseEmployee
-                ? "Your company IT administrator has not assigned any enterprise applications to your profile yet. Please contact IT support to request access."
+                ? "Your IT administrator hasn't assigned any apps to your account yet."
                 : isPersonalAccount
-                ? "Save websites and login credentials for one-click launch and browser autofill."
-                : "Your account currently has no active integrations. Connect an enterprise template or register a custom application."}
+                ? "Save website logins for one-click launch and autofill."
+                : "Add an application or connect an SSO template to get started."}
             </p>
 
             {isEnterpriseEmployee && (
@@ -2122,50 +2010,24 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => loadServices()}
                   disabled={servicesLoading}
-                  className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-all shadow-md shadow-cyan-500/20 cursor-pointer disabled:opacity-50 flex items-center gap-2 mx-auto"
+                  className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-slate-950 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <svg className={`w-3.5 h-3.5 ${servicesLoading ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  <span>{servicesLoading ? "Checking Access..." : "Check Assigned Services"}</span>
+                  {servicesLoading ? "Checking..." : "Refresh"}
                 </button>
               </div>
             )}
 
-            {!isEnterpriseEmployee && isPersonalAccount && (
-              <div className="mt-5 flex items-center justify-center">
+            {!isEnterpriseEmployee && (
+              <div className="mt-4 flex items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveModalTab("vault");
+                    if (isPersonalAccount) setActiveModalTab("vault");
                     setAddModalOpen(true);
                   }}
-                  className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
                 >
-                  + Add Custom Website
-                </button>
-              </div>
-            )}
-
-            {!isEnterpriseEmployee && !isPersonalAccount && (
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-                {boilerplateTemplates.slice(0, 3).map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    disabled={connectingId === tpl.id}
-                    onClick={() => handleConnectTemplate(tpl.id)}
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-xs font-medium text-slate-200 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <span>+ Add {tpl.name}</span>
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setAddModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
-                >
-                  Browse All Templates
+                  {isPersonalAccount ? "Add Website" : "Add Application"}
                 </button>
               </div>
             )}
