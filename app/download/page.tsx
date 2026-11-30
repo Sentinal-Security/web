@@ -64,7 +64,7 @@ export default function DownloadsPage() {
 
           <p className="text-sm sm:text-base text-slate-400 mt-4 max-w-2xl mx-auto leading-relaxed">
             Enterprise out-of-band possession factor verification and RFC 6238 TOTP authentication engine.
-            Seamlessly approves two-factor logins with YES / NO push challenges and biometric device protection.
+            Seamlessly approves two-factor logins with push challenges and biometric device protection.
           </p>
         </div>
 
@@ -235,7 +235,7 @@ export default function DownloadsPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
               </svg>
             </div>
-            <h5 className="text-sm font-bold text-white">Push Approval (YES / NO)</h5>
+            <h5 className="text-sm font-bold text-white">Push Approval</h5>
             <p className="text-xs text-slate-400 mt-1">Approve or deny incoming sign-in requests directly from your paired device with biometric confirmation.</p>
           </div>
 

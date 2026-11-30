@@ -144,7 +144,7 @@ export default function PricingPage() {
       highlighted: true,
       features: [
         "Unlimited Connected Enterprise SSO Applications",
-        "Dual-Factor Push Authorization (YES / NO Approval)",
+        "Dual-Factor Push Authorization",
         "Central IAM Admin User Roster & Batch Provisioning",
         "Multi-Tenant Workspace & Company Isolation",
         "Render Keep-Alive Inactivity Sleep Mitigation",
@@ -690,7 +690,7 @@ export default function PricingPage() {
               <tr>
                 <td className="py-3 px-4 font-medium text-white">Out-of-band Push Challenge</td>
                 <td className="py-3 px-4 text-slate-500">Not Included</td>
-                <td className="py-3 px-4 text-emerald-400">Included (YES / NO Push)</td>
+                <td className="py-3 px-4 text-emerald-400">Included (Push Approval)</td>
                 <td className="py-3 px-4 text-emerald-400">Included (Biometric Match)</td>
               </tr>
               <tr>

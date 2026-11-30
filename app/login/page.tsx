@@ -1420,13 +1420,13 @@ function LoginPageContent() {
 
                   {mfaMode === "push" ? (
                     <div>
-                      {/* Push Mode: Yes/No Mobile Approval Prompt */}
-                      <div className="my-5 py-5 px-6 bg-[#18293d]/80 border-2 border-[#38e1ff] rounded-2xl flex flex-col items-center justify-center text-center shadow-[0_0_30px_rgba(56,225,255,0.2)]">
-                        <span className="text-xl font-extrabold font-mono tracking-wider text-[#38e1ff] animate-pulse">
-                          TAP YES ON MOBILE
+                      {/* Push Mode: Mobile Approval Prompt */}
+                      <div className="my-5 py-5 px-6 bg-slate-900/80 border border-white/15 rounded-2xl flex flex-col items-center justify-center text-center">
+                        <span className="text-lg font-semibold tracking-tight text-white">
+                          Approval Request Sent
                         </span>
-                        <span className="text-[11px] text-slate-300 mt-2">
-                          Open Sentinel Authenticator on your device and tap <strong className="text-[#38e1ff]">YES</strong> to approve or <strong className="text-rose-300">NO</strong> to deny.
+                        <span className="text-xs text-slate-300 mt-1.5">
+                          Open Sentinel Authenticator on your paired device to approve or deny this sign-in request.
                         </span>
                       </div>
 
@@ -1555,7 +1555,7 @@ function LoginPageContent() {
                           onClick={() => setMfaMode("push")}
                           className="w-full mt-2.5 py-2.5 px-4 bg-slate-800/60 hover:bg-slate-700/60 text-[#38e1ff] text-xs font-medium rounded-xl border border-cyan-500/30 transition-all cursor-pointer"
                         >
-                          Approve with push notification (YES / NO)
+                          Approve with push notification
                         </button>
                       )}
 
@@ -1673,7 +1673,7 @@ function LoginPageContent() {
                             }}
                             className="w-full py-2.5 px-4 bg-slate-800/60 hover:bg-slate-700/60 text-[#38e1ff] text-xs font-medium rounded-xl border border-cyan-500/30 transition-all cursor-pointer"
                           >
-                            Approve with push notification (YES / NO)
+                            Approve with push notification
                           </button>
                         )}
 
