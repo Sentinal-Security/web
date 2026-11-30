@@ -51,6 +51,7 @@ export default function DashboardPage() {
   const [gatewayStatus, setGatewayStatus] = useState<"checking" | "online" | "cold_starting" | "offline">("checking");
   const [gatewayLatency, setGatewayLatency] = useState<number | null>(null);
   const [coldStartSeconds, setColdStartSeconds] = useState(0);
+  const coldStartRef = useRef<number | null>(null);
   const [showConnectedNotice, setShowConnectedNotice] = useState(false);
 
   const probeGateway = useCallback(async () => {
@@ -102,17 +103,23 @@ export default function DashboardPage() {
   }, [probeGateway]);
 
   useEffect(() => {
-    if (gatewayStatus === "online" || gatewayStatus === "offline") return;
+    if (gatewayStatus === "online" || gatewayStatus === "offline") {
+      coldStartRef.current = null;
+      return;
+    }
+
+    if (coldStartRef.current === null) {
+      coldStartRef.current = Date.now();
+    }
 
     const timer = setInterval(() => {
-      setColdStartSeconds((prev) => {
-        const next = prev + 1;
-        if (next >= 3 && gatewayStatus === "checking") {
-          setGatewayStatus("cold_starting");
-        }
-        return next;
-      });
-    }, 1000);
+      if (coldStartRef.current === null) return;
+      const secs = Math.max(0, Math.floor((Date.now() - coldStartRef.current) / 1000));
+      setColdStartSeconds(secs);
+      if (secs >= 3 && gatewayStatus === "checking") {
+        setGatewayStatus("cold_starting");
+      }
+    }, 500);
 
     return () => clearInterval(timer);
   }, [gatewayStatus]);
