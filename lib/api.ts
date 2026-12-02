@@ -691,10 +691,15 @@ export async function batchCreateAdminUsers(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) return [];
-    const json = await res.json();
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(json?.message || "Failed to batch create users.");
+    }
     return json?.data || [];
-  } catch {
+  } catch (err: any) {
+    if (err instanceof Error && err.message) {
+      throw err;
+    }
     return [];
   }
 }
