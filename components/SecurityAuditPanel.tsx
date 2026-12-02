@@ -80,9 +80,9 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
   return (
     <div className="space-y-6">
       {/* Metrics & Control Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-2xl bg-[#070b16] border border-cyan-500/15">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-5 rounded-2xl bg-[#070b16] border border-white/10">
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 border border-white/10 flex items-center justify-center text-slate-300">
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
@@ -90,7 +90,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-white tracking-tight">Security & Audit Event Stream</h2>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-white/10">
                 {logs.length} Recorded
               </span>
             </div>
@@ -146,7 +146,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
             type="button"
             onClick={exportAuditPdf}
             disabled={logs.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition-all shadow-sm shadow-cyan-500/20 disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -157,7 +157,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
       </div>
 
       {/* Filter Matrix */}
-      <div className="space-y-3 p-5 rounded-2xl bg-[#070b16] border border-cyan-500/15">
+      <div className="space-y-3 p-5 rounded-2xl bg-[#070b16] border border-white/10">
         {/* Search Bar */}
         <div className="relative">
           <svg className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -168,7 +168,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
             placeholder="Search audit records by actor email, action type, IP address, or event details..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-24 py-2.5 rounded-xl bg-slate-950/80 border border-white/10 focus:border-cyan-400 focus:outline-none text-xs text-white placeholder-slate-500 transition-colors"
+            className="w-full pl-10 pr-24 py-2.5 rounded-xl bg-slate-950/80 border border-white/10 focus:border-white/30 focus:outline-none text-xs text-white placeholder-slate-500 transition-colors"
           />
           {searchQuery && (
             <button
@@ -193,7 +193,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
                 onClick={() => setSelectedCategory(opt.value)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   selectedCategory === opt.value
-                    ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                    ? "bg-white/15 text-white border border-white/25"
                     : "bg-slate-900/60 text-slate-400 hover:text-white border border-transparent hover:border-white/10"
                 }`}
               >
@@ -224,7 +224,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
       </div>
 
       {/* Log Feed Table */}
-      <div className="rounded-2xl bg-[#070b16] border border-cyan-500/15 overflow-hidden">
+      <div className="rounded-2xl bg-[#070b16] border border-white/10 overflow-hidden">
         {loading && logs.length === 0 ? (
           <div className="p-12 text-center">
             <div className="w-8 h-8 mx-auto mb-3 rounded-full border-2 border-cyan-400 border-t-transparent animate-spin" />
@@ -299,7 +299,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
                           {record.details || "No metadata description provided."}
                         </div>
                         {record.targetResource && (
-                          <div className="text-[11px] text-cyan-400 font-mono truncate mt-0.5">
+                          <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5">
                             Target: {record.targetResource}
                           </div>
                         )}
@@ -332,14 +332,14 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
 
         {/* Expanded Inspector Drawer for Selected Log */}
         {expandedLogId !== null && (
-          <div className="p-5 border-t border-cyan-500/20 bg-slate-950/90 space-y-3">
+          <div className="p-5 border-t border-white/10 bg-slate-950/90 space-y-3">
             {(() => {
               const selectedRecord = logs.find((l) => l.id === expandedLogId);
               if (!selectedRecord) return null;
               return (
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-cyan-400 font-mono">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">
                       Security Audit Payload Inspection (Record #{selectedRecord.id})
                     </span>
                     <button
@@ -350,7 +350,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
                       Close Payload
                     </button>
                   </div>
-                  <pre className="p-4 rounded-xl bg-black border border-white/10 text-cyan-300 font-mono text-xs overflow-x-auto">
+                  <pre className="p-4 rounded-xl bg-black border border-white/10 text-slate-300 font-mono text-xs overflow-x-auto">
                     {JSON.stringify(selectedRecord, null, 2)}
                   </pre>
                 </div>
