@@ -7,7 +7,7 @@ import type { User } from "@/types/auth";
 export const SIDEBAR_PINNED_KEY = "sentinel_sidebar_pinned";
 
 interface WorkspaceSidebarProps {
-  activeSection: "applications" | "users" | "audit";
+  activeSection: "applications" | "users" | "audit" | "plans";
   user: User | null;
   sidebarOpen: boolean;
   onCloseMobile: () => void;
@@ -280,6 +280,35 @@ export default function WorkspaceSidebar({
                     {!effectiveCollapsed && <span>Audit Logs</span>}
                   </Link>
                 ))}
+
+              {/* Plans & Billing (Admin or Personal Account) */}
+              {(isAdmin || isPersonalAccount) && (
+                <Link
+                  href="/plans"
+                  title="Plans & Subscription"
+                  onClick={onCloseMobile}
+                  className={`w-full flex items-center rounded-lg text-xs font-medium transition-colors text-left ${
+                    activeSection === "plans"
+                      ? "bg-white/5 border border-white/10 text-white"
+                      : "text-slate-400 hover:text-white hover:bg-white/5"
+                  } ${effectiveCollapsed ? "justify-center p-2.5" : "gap-3 px-3 py-2"}`}
+                >
+                  <svg
+                    className={`w-4 h-4 shrink-0 ${activeSection === "plans" ? "text-cyan-400" : "text-slate-400"}`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
+                    />
+                  </svg>
+                  {!effectiveCollapsed && <span>Plans &amp; Billing</span>}
+                </Link>
+              )}
 
               {/* Developer Section */}
               {!isEnterpriseEmployee && !isPersonalAccount && !effectiveCollapsed && (

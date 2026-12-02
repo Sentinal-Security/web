@@ -606,20 +606,33 @@ export async function adminCreateUser(
   }
 }
 
-export async function assignUserService(
+export async function assignUserServiceWithDetails(
   userId: number,
   serviceId: number,
   adminId?: number
-): Promise<boolean> {
+): Promise<{ success: boolean; message?: string }> {
   try {
     const queryString = adminId ? `?adminId=${adminId}` : "";
     const res = await fetch(`${API_BASE_URL}/api/admin/users/${userId}/services/${serviceId}${queryString}`, {
       method: "POST",
     });
-    return res.ok;
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { success: false, message: json?.message || "Failed to assign service to user." };
+    }
+    return { success: true, message: json?.message };
   } catch {
-    return false;
+    return { success: false, message: "Network error assigning service." };
   }
+}
+
+export async function assignUserService(
+  userId: number,
+  serviceId: number,
+  adminId?: number
+): Promise<boolean> {
+  const res = await assignUserServiceWithDetails(userId, serviceId, adminId);
+  return res.success;
 }
 
 export async function revokeUserService(
@@ -766,6 +779,14 @@ export interface BillingTierResponse {
     status: string;
     isAdmin: boolean;
     updatedAt?: string;
+    limits?: {
+      maxApps: number;
+      maxUsersPerApp: number;
+      displayName: string;
+    };
+    usage?: {
+      currentApps: number;
+    };
   };
 }
 

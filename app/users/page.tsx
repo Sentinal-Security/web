@@ -173,6 +173,28 @@ export default function UserManagementPage() {
     [users, assignModalUserId]
   );
 
+  // Application-to-Users Assignment Modal State (deep-linked via ?assignServiceId=)
+  const [assignModalServiceId, setAssignModalServiceId] = useState<number | null>(null);
+  const assignModalService = useMemo(
+    () =>
+      catalogServices.find(
+        (svc) => Number(svc.backendId || svc.id) === assignModalServiceId
+      ) || null,
+    [catalogServices, assignModalServiceId]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const rawServiceId = params.get("assignServiceId");
+    if (rawServiceId) {
+      const parsed = Number(rawServiceId);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        setAssignModalServiceId(parsed);
+      }
+    }
+  }, []);
+
   // Quick Invite Modal State
   const [inviteModalUser, setInviteModalUser] = useState<AdminUser | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -2231,6 +2253,84 @@ export default function UserManagementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4B: APPLICATION-TO-USERS ASSIGNMENT MODAL */}
+      {assignModalService && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-950 border border-white/15 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+              <div>
+                <h3 className="text-base font-bold text-white">Assign Users to Application</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Application: {assignModalService.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssignModalServiceId(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="max-h-64 overflow-y-auto space-y-2 mb-4">
+              {users.filter((u) => u.role !== "ADMIN").length === 0 ? (
+                <p className="text-xs text-slate-400 py-4 text-center">
+                  No standard users found in your organization yet.
+                </p>
+              ) : (
+                users
+                  .filter((u) => u.role !== "ADMIN")
+                  .map((u) => {
+                    const svcId = Number(assignModalService.backendId || assignModalService.id);
+                    const isAssigned = u.assignedServiceIds?.includes(svcId);
+                    return (
+                      <div
+                        key={u.id}
+                        className="flex items-center justify-between p-3 rounded-xl bg-black border border-white/10"
+                      >
+                        <div>
+                          <span className="text-xs font-bold text-white block">{u.fullName}</span>
+                          <span className="text-[11px] text-slate-400">{u.email}</span>
+                        </div>
+                        {isAssigned ? (
+                          <button
+                            type="button"
+                            onClick={() => revokeService(u.id, svcId)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition-all cursor-pointer"
+                          >
+                            Revoke
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => assignService(u.id, svcId, assignModalService.name)}
+                            className="px-2.5 py-1 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition-all shadow-md shadow-cyan-500/20 cursor-pointer"
+                          >
+                            Assign
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+
+            <div className="flex items-center justify-end pt-3 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setAssignModalServiceId(null)}
+                className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

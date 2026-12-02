@@ -36,6 +36,7 @@ const INTERACTIVE_PREFIXES = [
   "/dashboard",
   "/users",
   "/pricing",
+  "/plans",
   "/forgot-password",
   "/reset-password",
   "/verify-email",

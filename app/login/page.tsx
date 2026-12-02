@@ -1237,7 +1237,9 @@ function LoginPageContent() {
                         {clientAccessDenied}
                       </p>
                       <p className="text-[11px] text-slate-400 mt-2">
-                        You&apos;re still signed in to Sentinel Security. You can return to your dashboard to open the apps assigned to you.
+                        {existingUser.role === "ADMIN"
+                          ? "You're still signed in to Sentinel Security. Return to your dashboard or user management to assign users to applications."
+                          : "You're still signed in to Sentinel Security. You can return to your dashboard to open the apps assigned to you."}
                       </p>
                     </div>
                   ) : (

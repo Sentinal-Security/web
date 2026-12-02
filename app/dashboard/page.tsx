@@ -513,6 +513,14 @@ export default function DashboardPage() {
 
   const handleLaunchApp = async (app: AppIntegration, e: React.MouseEvent) => {
     e.preventDefault();
+    if (isAdmin) {
+      setForbiddenModal({
+        appName: app.name,
+        title: "Administrator Access Restricted",
+        reason: "Administrators cannot launch or access applications directly. You can only assign users to applications.",
+      });
+      return;
+    }
     if (gatewayStatus === "offline") {
       setForbiddenModal({
         appName: app.name,
@@ -1683,7 +1691,7 @@ export default function DashboardPage() {
                   if (isPersonalAccount) setActiveModalTab("vault");
                   setAddModalOpen(true);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-slate-950 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                className="px-3 py-1.5 rounded-lg bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -1738,7 +1746,7 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => loadServices()}
                   disabled={servicesLoading}
-                  className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-slate-950 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-lg bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {servicesLoading ? "Checking..." : "Refresh"}
                 </button>
@@ -1753,7 +1761,7 @@ export default function DashboardPage() {
                     if (isPersonalAccount) setActiveModalTab("vault");
                     setAddModalOpen(true);
                   }}
-                  className="px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-200 text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg font-semibold text-xs transition-colors cursor-pointer"
                 >
                   {isPersonalAccount ? "Add Website" : "Add Application"}
                 </button>
@@ -1771,7 +1779,7 @@ export default function DashboardPage() {
                 >
                   {/* Card Top Row: Custom App Logo & Actions */}
                   <div className="flex items-start justify-between">
-                    <div className="w-9 h-9 rounded-lg bg-slate-950 border border-white/10 flex items-center justify-center p-1.5 shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-slate-900/80 border border-white/10 flex items-center justify-center p-1.5 shrink-0">
                       {app.logo ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -1804,51 +1812,76 @@ export default function DashboardPage() {
                         </button>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={(e) => handleLaunchApp(app, e)}
-                        className="w-7 h-7 rounded-md bg-white/5 border border-white/5 hover:border-cyan-500/30 hover:bg-cyan-500/10 text-slate-400 hover:text-cyan-300 flex items-center justify-center transition-colors cursor-pointer"
-                        title="Launch service"
-                      >
-                        {launchingAppId === String(app.id) ? (
-                          <div className="w-3.5 h-3.5 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <svg
-                            className="w-3.5 h-3.5"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              d="M7 17L17 7M17 7H9M17 7V15"
-                            />
-                          </svg>
-                        )}
-                      </button>
+                      {isAdmin ? (
+                        <Link
+                          href={`/users?assignServiceId=${encodeURIComponent(String(app.backendId || app.id))}`}
+                          className="px-2.5 h-7 rounded-md bg-cyan-500/10 border border-cyan-500/30 hover:bg-cyan-500/20 text-cyan-300 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                          title="Assign users to this application"
+                        >
+                          <span>Assign Users</span>
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => handleLaunchApp(app, e)}
+                          className="w-7 h-7 rounded-md bg-white/5 border border-white/5 hover:border-cyan-500/30 hover:bg-cyan-500/10 text-slate-400 hover:text-cyan-300 flex items-center justify-center transition-colors cursor-pointer"
+                          title="Launch service"
+                        >
+                          {launchingAppId === String(app.id) ? (
+                            <div className="w-3.5 h-3.5 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
+                          ) : (
+                            <svg
+                              className="w-3.5 h-3.5"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M7 17L17 7M17 7H9M17 7V15"
+                              />
+                            </svg>
+                          )}
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   {/* Card Bottom Area: App Name, Category, and Status Pill */}
                   <div className="mt-4">
-                    <button
-                      type="button"
-                      onClick={(e) => handleLaunchApp(app, e)}
-                      className="text-left w-full group-hover:text-cyan-300 transition-colors cursor-pointer truncate"
-                    >
-                      <div className="flex items-center gap-1.5 truncate">
-                        <h3 className="text-sm font-semibold text-white tracking-tight truncate">
-                          {app.name}
-                        </h3>
-                        {(app.isVault || app.type === "vault") && (
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 shrink-0">
-                            Vault
-                          </span>
-                        )}
+                    {isAdmin ? (
+                      <div className="text-left w-full truncate">
+                        <div className="flex items-center gap-1.5 truncate">
+                          <h3 className="text-sm font-semibold text-white tracking-tight truncate">
+                            {app.name}
+                          </h3>
+                          {(app.isVault || app.type === "vault") && (
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 shrink-0">
+                              Vault
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => handleLaunchApp(app, e)}
+                        className="text-left w-full group-hover:text-cyan-300 transition-colors cursor-pointer truncate"
+                      >
+                        <div className="flex items-center gap-1.5 truncate">
+                          <h3 className="text-sm font-semibold text-white tracking-tight truncate">
+                            {app.name}
+                          </h3>
+                          {(app.isVault || app.type === "vault") && (
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 shrink-0">
+                              Vault
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    )}
                     <p className="text-xs text-slate-400 truncate mt-0.5">
                       {app.category}
                     </p>
@@ -1869,6 +1902,11 @@ export default function DashboardPage() {
                           <>
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                             <span className="text-amber-300">Standby</span>
+                          </>
+                        ) : isAdmin ? (
+                          <>
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                            <span className="text-amber-300">Assign Only</span>
                           </>
                         ) : (
                           <>
