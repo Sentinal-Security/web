@@ -481,26 +481,32 @@ export default function PricingPage() {
 
           {/* Audience Toggle (Individual vs Organization) */}
           <div className="mt-6 flex flex-col items-center gap-3">
-            <div className="inline-flex items-center gap-2 p-1 rounded-xl bg-slate-900 border border-white/10">
-              <button
-                type="button"
-                onClick={() => setPlanAudience("PERSONAL")}
-                className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  planAudience === "PERSONAL" ? "bg-white text-slate-950 font-bold" : "text-slate-400 hover:text-white"
-                }`}
-              >
-                Individual (Password Vault)
-              </button>
-              <button
-                type="button"
-                onClick={() => setPlanAudience("ORGANIZATION")}
-                className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                  planAudience === "ORGANIZATION" ? "bg-white text-slate-950 font-bold" : "text-slate-400 hover:text-white"
-                }`}
-              >
-                Organization (Enterprise)
-              </button>
-            </div>
+            {!user ? (
+              <div className="inline-flex items-center gap-2 p-1 rounded-xl bg-slate-900 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setPlanAudience("PERSONAL")}
+                  className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    planAudience === "PERSONAL" ? "bg-white text-slate-950 font-bold" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Individual (Password Vault)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlanAudience("ORGANIZATION")}
+                  className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                    planAudience === "ORGANIZATION" ? "bg-white text-slate-950 font-bold" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Organization (Enterprise)
+                </button>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs font-semibold text-cyan-300">
+                <span>{isPersonalAccount ? "Individual Account Plans" : `Organization Plans (${companyName})`}</span>
+              </div>
+            )}
 
             {/* Billing Toggle Switch */}
             <div className="inline-flex items-center gap-3 p-1 rounded-xl bg-slate-900 border border-white/10">

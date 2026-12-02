@@ -471,30 +471,36 @@ export default function PlansPage() {
 
         {/* Audience & Billing Cycle Controls */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="inline-flex rounded-xl bg-slate-900 border border-white/10 p-1">
-            <button
-              type="button"
-              onClick={() => setPlanAudience("ORGANIZATION")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                planAudience === "ORGANIZATION"
-                  ? "bg-cyan-400 text-slate-950"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              Organization Plans
-            </button>
-            <button
-              type="button"
-              onClick={() => setPlanAudience("PERSONAL")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                planAudience === "PERSONAL"
-                  ? "bg-cyan-400 text-slate-950"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              Individual Plans
-            </button>
-          </div>
+          {!user ? (
+            <div className="inline-flex rounded-xl bg-slate-900 border border-white/10 p-1">
+              <button
+                type="button"
+                onClick={() => setPlanAudience("ORGANIZATION")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  planAudience === "ORGANIZATION"
+                    ? "bg-cyan-400 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Organization Plans
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlanAudience("PERSONAL")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  planAudience === "PERSONAL"
+                    ? "bg-cyan-400 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Individual Plans
+              </button>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs font-semibold text-cyan-300">
+              <span>{isPersonalAccount ? "Individual Account Plans" : `Organization Plans (${companyName})`}</span>
+            </div>
+          )}
 
           <div className="inline-flex items-center gap-2 rounded-xl bg-slate-900 border border-white/10 p-1">
             <button
