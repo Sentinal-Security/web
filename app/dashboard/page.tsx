@@ -702,13 +702,48 @@ export default function DashboardPage() {
       return;
     }
 
-    // Active server-side verification: force logout if account was deleted, purged, or session revoked
-    validateSsoSession(session.user.userId, session.token).then((res) => {
-      if (!res.success && !res.networkError) {
-        clearSession();
-        router.push("/login?error=session_terminated");
+    const syncSessionFromServer = () => {
+      validateSsoSession(session.user.userId, session.token).then((res) => {
+        if (!res.success && !res.networkError) {
+          clearSession();
+          router.push("/login?error=session_terminated");
+          return;
+        }
+        if (res.success) {
+          const patch: Partial<User> = {};
+          if (typeof res.mfaEnabled === "boolean") {
+            patch.mfaEnabled = res.mfaEnabled;
+          }
+          if (res.preferredMfaMethod) {
+            patch.preferredMfaMethod = res.preferredMfaMethod as User["preferredMfaMethod"];
+          }
+          if (res.role) {
+            patch.role = res.role as User["role"];
+          }
+          if (res.company !== undefined) {
+            patch.company = res.company;
+          }
+          if (res.subscriptionTier) {
+            patch.subscriptionTier = res.subscriptionTier;
+          }
+          if (Object.keys(patch).length > 0) {
+            updateStoredUser(patch);
+            setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+          }
+        }
+      });
+    };
+
+    // Active server-side verification: force logout if revoked & sync fresh MFA status
+    syncSessionFromServer();
+
+    const handleWindowFocus = () => {
+      if (document.visibilityState === "visible") {
+        syncSessionFromServer();
       }
-    });
+    };
+    window.addEventListener("focus", handleWindowFocus);
+    document.addEventListener("visibilitychange", handleWindowFocus);
 
     setUser(session.user);
     setEditFullName(session.user.fullName || "");
@@ -777,6 +812,8 @@ export default function DashboardPage() {
     }
 
     return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+      document.removeEventListener("visibilitychange", handleWindowFocus);
       window.removeEventListener("SENTINEL_GET_SESSION", handleGetSession);
       window.removeEventListener("SENTINEL_EXTENSION_PONG", handleExtensionPong);
       clearInterval(extCheckInterval);
