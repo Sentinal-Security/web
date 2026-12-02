@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useAuditLogs } from "@/hooks/useAuditLogs";
-import { AuditCategory, AuditSeverity, SecurityAuditRecord } from "@/types/audit";
+import { AuditCategory, AuditSeverity } from "@/types/audit";
+import { summarizeUserAgent } from "@/lib/csvExport";
 
 interface SecurityAuditPanelProps {
   adminId?: number;
@@ -28,6 +29,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
   } = useAuditLogs(adminId, company);
 
   const [expandedLogId, setExpandedLogId] = useState<number | null>(null);
+  const [showRawJson, setShowRawJson] = useState(false);
 
   const categoryOptions: { label: string; value: AuditCategory }[] = [
     { label: "All Activity", value: "ALL" },
@@ -262,7 +264,10 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
                     <tr
                       key={record.id}
                       className="hover:bg-white/[0.02] transition-colors group cursor-pointer"
-                      onClick={() => setExpandedLogId(isExpanded ? null : record.id)}
+                      onClick={() => {
+                        setShowRawJson(false);
+                        setExpandedLogId(isExpanded ? null : record.id);
+                      }}
                     >
                       {/* Timestamp */}
                       <td className="py-3.5 px-4 font-mono text-[11px] text-slate-400 whitespace-nowrap">
@@ -313,13 +318,18 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
                         </div>
                       </td>
 
-                      {/* Detail Drawer Trigger */}
+                      {/* Detail Modal Trigger */}
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 hover:border-cyan-400/40 text-[11px] text-slate-300 hover:text-white transition-all cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowRawJson(false);
+                            setExpandedLogId(record.id);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 hover:border-white/25 text-[11px] text-slate-300 hover:text-white transition-all cursor-pointer"
                         >
-                          {isExpanded ? "Collapse" : "Inspect"}
+                          Inspect
                         </button>
                       </td>
                     </tr>
@@ -330,34 +340,111 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
           </div>
         )}
 
-        {/* Expanded Inspector Drawer for Selected Log */}
-        {expandedLogId !== null && (
-          <div className="p-5 border-t border-white/10 bg-slate-950/90 space-y-3">
-            {(() => {
-              const selectedRecord = logs.find((l) => l.id === expandedLogId);
-              if (!selectedRecord) return null;
-              return (
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">
-                      Security Audit Payload Inspection (Record #{selectedRecord.id})
-                    </span>
+        {/* Centered Inspection Modal Card for Selected Log */}
+        {expandedLogId !== null && (() => {
+          const selectedRecord = logs.find((l) => l.id === expandedLogId);
+          if (!selectedRecord) return null;
+          return (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+              onClick={() => setExpandedLogId(null)}
+            >
+              <div
+                className="w-full max-w-xl rounded-2xl bg-[#070b16] border border-white/15 shadow-2xl overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold ${getCategoryBadge(selectedRecord.category)}`}>
+                        {selectedRecord.actionType}
+                      </span>
+                      <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase ${getSeverityBadge(selectedRecord.severity)}`}>
+                        {selectedRecord.severity}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-400">
+                        #{selectedRecord.id}
+                      </span>
+                    </div>
+                    <p className="text-[11px] font-mono text-slate-400 mt-1">
+                      {selectedRecord.createdAt}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedLogId(null)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10 hover:border-white/25 text-xs text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="p-5 space-y-4 text-xs">
+                  <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/10">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1">
+                      Summary / Details
+                    </div>
+                    <div className="text-sm text-white leading-relaxed break-words">
+                      {selectedRecord.details || "No details recorded."}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-900/40 border border-white/10">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Actor</div>
+                      <div className="text-white font-semibold mt-0.5 break-all">
+                        {selectedRecord.userEmail || "System Daemon"}
+                      </div>
+                      {selectedRecord.company && (
+                        <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                          @{selectedRecord.company}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-900/40 border border-white/10">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Target Resource</div>
+                      <div className="text-slate-200 font-mono mt-0.5 break-words">
+                        {selectedRecord.targetResource || "N/A"}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                        Category: {selectedRecord.category}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-900/40 border border-white/10 sm:col-span-2">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Network &amp; Client</div>
+                      <div className="text-slate-200 font-mono mt-0.5">
+                        IP: {selectedRecord.ipAddress || "127.0.0.1"}
+                        {selectedRecord.userAgent ? ` — ${summarizeUserAgent(selectedRecord.userAgent)}` : ""}
+                      </div>
+                      {selectedRecord.userAgent && (
+                        <div className="text-[10px] font-mono text-slate-500 mt-1 break-all">
+                          {selectedRecord.userAgent}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
                     <button
                       type="button"
-                      onClick={() => setExpandedLogId(null)}
-                      className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                      onClick={() => setShowRawJson((prev) => !prev)}
+                      className="text-[11px] font-mono text-slate-400 hover:text-white underline cursor-pointer"
                     >
-                      Close Payload
+                      {showRawJson ? "Hide Raw JSON" : "Show Raw JSON"}
                     </button>
+                    {showRawJson && (
+                      <pre className="mt-2 p-3 rounded-xl bg-black border border-white/10 text-slate-300 font-mono text-[11px] overflow-x-auto max-h-48">
+                        {JSON.stringify(selectedRecord, null, 2)}
+                      </pre>
+                    )}
                   </div>
-                  <pre className="p-4 rounded-xl bg-black border border-white/10 text-slate-300 font-mono text-xs overflow-x-auto">
-                    {JSON.stringify(selectedRecord, null, 2)}
-                  </pre>
                 </div>
-              );
-            })()}
-          </div>
-        )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
