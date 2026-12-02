@@ -349,7 +349,10 @@ export default function DashboardPage() {
 
   const openLaunchTarget = (destination: string, isExternal: boolean) => {
     if (isExternal) {
-      window.open(destination, "_blank", "noopener,noreferrer");
+      const opened = window.open(destination, "_blank", "noopener,noreferrer");
+      if (!opened || opened.closed || typeof opened.closed === "undefined") {
+        window.location.assign(destination);
+      }
     } else {
       router.push(destination);
     }
