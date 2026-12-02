@@ -52,6 +52,20 @@ export default function RegisterPage() {
     return () => clearTimeout(timer);
   }, [accountType, company]);
 
+  const PUBLIC_EMAIL_DOMAINS = new Set([
+    "gmail.com",
+    "googlemail.com",
+    "yahoo.com",
+    "outlook.com",
+    "hotmail.com",
+    "live.com",
+    "icloud.com",
+    "me.com",
+    "proton.me",
+    "protonmail.com",
+    "aol.com",
+  ]);
+
   const detectCompany = (val: string): string => {
     if (!val.includes("@")) return "";
     const localPart = val.substring(0, val.indexOf("@")).toLowerCase();
@@ -63,6 +77,9 @@ export default function RegisterPage() {
     if (localPart.includes("+")) {
       const candidate = localPart.substring(localPart.lastIndexOf("+") + 1).trim();
       if (candidate) return candidate;
+    }
+    if (PUBLIC_EMAIL_DOMAINS.has(domainPart)) {
+      return "";
     }
     return domainPart;
   };
