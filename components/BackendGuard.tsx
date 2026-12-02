@@ -36,6 +36,7 @@ const INTERACTIVE_PREFIXES = [
   "/dashboard",
   "/users",
   "/pricing",
+  "/plans",
   "/forgot-password",
   "/reset-password",
   "/verify-email",
@@ -102,6 +103,8 @@ export default function BackendGuard({ children }: { children: React.ReactNode }
   const [noticeModal, setNoticeModal] = useState<NoticeModalState | null>(null);
   const prewarmedRef = useRef(false);
   const originalFetchRef = useRef<typeof window.fetch | null>(null);
+  const probeInFlightRef = useRef(false);
+  const startedAtRef = useRef<number | null>(null);
 
   const shouldBlockRoute = Boolean(
     pathname &&
@@ -148,9 +151,11 @@ export default function BackendGuard({ children }: { children: React.ReactNode }
   }, []);
 
   const probeHealth = useCallback(async () => {
+    if (probeInFlightRef.current) return;
+    probeInFlightRef.current = true;
     const rawFetch = originalFetchRef.current || window.fetch.bind(window);
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
 
     try {
       const res = await rawFetch(`${API_BASE_URL}/api/health`, {
@@ -160,6 +165,7 @@ export default function BackendGuard({ children }: { children: React.ReactNode }
       });
       clearTimeout(timeoutId);
       if (res.ok) {
+        startedAtRef.current = null;
         setBackendStatus("online");
         setElapsedSeconds(0);
         runBackgroundPrewarm();
@@ -169,6 +175,8 @@ export default function BackendGuard({ children }: { children: React.ReactNode }
     } catch {
       clearTimeout(timeoutId);
       setBackendStatus("offline");
+    } finally {
+      probeInFlightRef.current = false;
     }
   }, [runBackgroundPrewarm]);
 
@@ -183,15 +191,27 @@ export default function BackendGuard({ children }: { children: React.ReactNode }
   }, [probeHealth]);
 
   useEffect(() => {
-    if (backendStatus === "online") return;
+    if (backendStatus === "online") {
+      startedAtRef.current = null;
+      return;
+    }
+
+    if (startedAtRef.current === null) {
+      startedAtRef.current = Date.now();
+    }
+
+    const updateElapsed = () => {
+      if (startedAtRef.current !== null) {
+        setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)));
+      }
+    };
+    updateElapsed();
 
     const retryInterval = setInterval(() => {
       probeHealth();
     }, 3000);
 
-    const timerInterval = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
+    const timerInterval = setInterval(updateElapsed, 500);
 
     return () => {
       clearInterval(retryInterval);

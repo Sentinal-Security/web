@@ -18,11 +18,14 @@ import {
   revokeAdminUserSessions,
   validateSsoSession,
   logoutSession,
+  fetchBillingTier,
 } from "@/lib/api";
 import { SecurityAuditPanel } from "@/components/SecurityAuditPanel";
 import { AdminTransactionsPanel } from "@/components/AdminTransactionsPanel";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
+import { NotificationBell } from "@/components/NotificationBell";
 import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
+import WorkspaceSidebar from "@/components/WorkspaceSidebar";
 import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
 import { InactivityWarningModal } from "@/components/session/InactivityWarningModal";
 
@@ -49,6 +52,7 @@ export default function UserManagementPage() {
   const [profileError, setProfileError] = useState("");
   const [profileSuccess, setProfileSuccess] = useState("");
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Authentication & Guard
   const [adminViewTab, setAdminViewTab] = useState<"directory" | "sessions" | "policy" | "audit" | "transactions">("directory");
@@ -127,6 +131,21 @@ export default function UserManagementPage() {
   // Integrations Hook (to get catalog services for assignment)
   const { apps: catalogServices } = useIntegrations(currentUser?.userId);
 
+  const [planLimits, setPlanLimits] = useState<{
+    maxApps: number;
+    maxUsersPerApp: number;
+    displayName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!currentUser?.userId) return;
+    fetchBillingTier(currentUser.userId, currentUser.company).then((res) => {
+      if (res.success && res.data?.limits) {
+        setPlanLimits(res.data.limits);
+      }
+    });
+  }, [currentUser?.userId, currentUser?.company]);
+
   // Filter & Search State
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
@@ -169,6 +188,28 @@ export default function UserManagementPage() {
     () => users.find((u) => u.id === assignModalUserId) || null,
     [users, assignModalUserId]
   );
+
+  // Application-to-Users Assignment Modal State (deep-linked via ?assignServiceId=)
+  const [assignModalServiceId, setAssignModalServiceId] = useState<number | null>(null);
+  const assignModalService = useMemo(
+    () =>
+      catalogServices.find(
+        (svc) => Number(svc.backendId || svc.id) === assignModalServiceId
+      ) || null,
+    [catalogServices, assignModalServiceId]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const rawServiceId = params.get("assignServiceId");
+    if (rawServiceId) {
+      const parsed = Number(rawServiceId);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        setAssignModalServiceId(parsed);
+      }
+    }
+  }, []);
 
   // Quick Invite Modal State
   const [inviteModalUser, setInviteModalUser] = useState<AdminUser | null>(null);
@@ -676,35 +717,42 @@ export default function UserManagementPage() {
   });
 
   return (
-    <div className="min-h-screen bg-[#030712] text-slate-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-black">
+    <div className="min-h-screen w-full relative flex bg-[#030712] text-slate-100 font-sans selection:bg-cyan-500 selection:text-black">
+      <WorkspaceSidebar
+        activeSection={adminViewTab === "audit" ? "audit" : "users"}
+        user={currentUser}
+        sidebarOpen={sidebarOpen}
+        onCloseMobile={() => setSidebarOpen(false)}
+        onSelectUsersTab={(tab) => setAdminViewTab(tab === "users" ? "directory" : "audit")}
+        onLogout={handleSignOut}
+      />
+      <div className="flex-1 min-w-0 flex flex-col">
       {/* Top Enterprise Bar */}
-      <header className="sticky top-0 z-40 bg-black/80 backdrop-blur-md border-b border-cyan-500/20 px-6 sm:px-10 py-3.5 flex items-center justify-between no-print">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 group-hover:border-cyan-400 transition-all">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
-                />
-              </svg>
-            </div>
-            <span className="font-bold text-white tracking-tight text-base group-hover:text-cyan-400 transition-colors">
-              Sentinel{" "}
-              <span className="text-cyan-400 font-normal text-xs uppercase ml-1 px-1.5 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30">
-                IAM Governance
-              </span>
-            </span>
-          </Link>
-
-          <span className="text-slate-600 hidden sm:inline">/</span>
-          <span className="text-xs font-semibold text-slate-300 hidden sm:inline">
-            User Directory & Access Provisioning
+      <header className="sticky top-0 z-30 bg-black/80 backdrop-blur-md border-b border-cyan-500/20 px-6 sm:px-10 py-3.5 flex items-center justify-between no-print">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open navigation menu"
+            className="md:hidden p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <span className="text-xs font-semibold text-slate-300">
+            {adminViewTab === "audit"
+              ? "Audit Logs"
+              : adminViewTab === "transactions"
+              ? "Billing & Invoices"
+              : adminViewTab === "sessions"
+              ? "Active Sessions"
+              : "User Directory & Access Provisioning"}
           </span>
         </div>
 
         <div className="flex items-center gap-3">
+          <NotificationBell userId={currentUser?.userId} company={currentUser?.company} />
           <ThemeToggleButton />
           <Link
             href="/dashboard"
@@ -927,7 +975,7 @@ export default function UserManagementPage() {
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
             </svg>
-            <span>Transaction Records</span>
+            <span>Billing &amp; Invoices</span>
           </button>
         </div>
 
@@ -2225,6 +2273,84 @@ export default function UserManagementPage() {
         </div>
       )}
 
+      {/* MODAL 4B: APPLICATION-TO-USERS ASSIGNMENT MODAL */}
+      {assignModalService && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="bg-slate-950 border border-white/15 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+              <div>
+                <h3 className="text-base font-bold text-white">Assign Users to Application</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Application: {assignModalService.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssignModalServiceId(null)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="max-h-64 overflow-y-auto space-y-2 mb-4">
+              {users.filter((u) => u.role !== "ADMIN").length === 0 ? (
+                <p className="text-xs text-slate-400 py-4 text-center">
+                  No standard users found in your organization yet.
+                </p>
+              ) : (
+                users
+                  .filter((u) => u.role !== "ADMIN")
+                  .map((u) => {
+                    const svcId = Number(assignModalService.backendId || assignModalService.id);
+                    const isAssigned = u.assignedServiceIds?.includes(svcId);
+                    return (
+                      <div
+                        key={u.id}
+                        className="flex items-center justify-between p-3 rounded-xl bg-black border border-white/10"
+                      >
+                        <div>
+                          <span className="text-xs font-bold text-white block">{u.fullName}</span>
+                          <span className="text-[11px] text-slate-400">{u.email}</span>
+                        </div>
+                        {isAssigned ? (
+                          <button
+                            type="button"
+                            onClick={() => revokeService(u.id, svcId)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold transition-all cursor-pointer"
+                          >
+                            Revoke
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => assignService(u.id, svcId, assignModalService.name)}
+                            className="px-2.5 py-1 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition-all shadow-md shadow-cyan-500/20 cursor-pointer"
+                          >
+                            Assign
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
+              )}
+            </div>
+
+            <div className="flex items-center justify-end pt-3 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setAssignModalServiceId(null)}
+                className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL 4: SERVICE ASSIGNMENT MODAL */}
       {assignModalUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -2245,6 +2371,15 @@ export default function UserManagementPage() {
               </button>
             </div>
 
+            {actionError && (
+              <div className="mb-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between gap-2">
+                <span>{actionError}</span>
+                <Link href="/plans" className="text-cyan-300 hover:underline font-semibold shrink-0">
+                  Upgrade Plan
+                </Link>
+              </div>
+            )}
+
             <div className="max-h-64 overflow-y-auto space-y-2 mb-4">
               {catalogServices.length === 0 ? (
                 <p className="text-xs text-slate-400 py-4 text-center">
@@ -2254,6 +2389,9 @@ export default function UserManagementPage() {
                 catalogServices.map((svc) => {
                   const svcId = typeof svc.id === "number" ? svc.id : Number(svc.id);
                   const isAssigned = assignModalUser.assignedServiceIds?.includes(svcId);
+                  const assignedCount = users.filter((u) => u.assignedServiceIds?.includes(svcId)).length;
+                  const maxUsersPerApp = planLimits?.maxUsersPerApp ?? -1;
+                  const isAtCap = maxUsersPerApp > 0 && assignedCount >= maxUsersPerApp;
                   return (
                     <div
                       key={svc.id}
@@ -2261,7 +2399,9 @@ export default function UserManagementPage() {
                     >
                       <div>
                         <span className="text-xs font-bold text-white block">{svc.name}</span>
-                        <span className="text-[11px] text-slate-400">{svc.category}</span>
+                        <span className="text-[11px] text-slate-400">
+                          {svc.category} &middot; {assignedCount} / {maxUsersPerApp < 0 ? "Unlimited" : maxUsersPerApp} users
+                        </span>
                       </div>
                       {isAssigned ? (
                         <button
@@ -2271,6 +2411,14 @@ export default function UserManagementPage() {
                         >
                           Revoke
                         </button>
+                      ) : isAtCap ? (
+                        <Link
+                          href="/plans"
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold hover:bg-amber-500/25 transition-all"
+                          title="User assignment limit reached for this application. Upgrade your plan to assign more users."
+                        >
+                          Limit Reached
+                        </Link>
                       ) : (
                         <button
                           type="button"
@@ -2397,6 +2545,7 @@ export default function UserManagementPage() {
         onExtend={extendInactivitySession}
         onLogout={handleSignOut}
       />
+      </div>
     </div>
   );
 }

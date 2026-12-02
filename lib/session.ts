@@ -23,6 +23,9 @@ export function saveSession(user: User, token?: string): AuthSession {
   };
   if (typeof window !== "undefined") {
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    if (token) {
+      localStorage.removeItem("sentinel_impersonated_session");
+    }
     try {
       window.dispatchEvent(
         new CustomEvent("SENTINEL_SESSION_RESPONSE", {
@@ -52,6 +55,7 @@ export function updateStoredUser(updates: Partial<User>): User | null {
 export function clearSession(): void {
   if (typeof window !== "undefined") {
     localStorage.removeItem(SESSION_STORAGE_KEY);
+    localStorage.removeItem("sentinel_impersonated_session");
     try {
       window.dispatchEvent(
         new CustomEvent("SENTINEL_SESSION_RESPONSE", {

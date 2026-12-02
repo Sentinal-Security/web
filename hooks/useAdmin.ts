@@ -6,6 +6,7 @@ import {
   fetchAdminUsers,
   adminCreateUser,
   assignUserService,
+  assignUserServiceWithDetails,
   revokeUserService,
   batchCreateAdminUsers,
   adminDeleteUser,
@@ -63,8 +64,9 @@ export function useAdmin(isAdmin: boolean = false, adminId?: number, company?: s
 
   const assignService = useCallback(
     async (userId: number, serviceId: number, serviceName: string): Promise<boolean> => {
-      const ok = await assignUserService(userId, serviceId, adminId);
-      if (ok) {
+      setActionError(null);
+      const res = await assignUserServiceWithDetails(userId, serviceId, adminId);
+      if (res.success) {
         setUsers((prev) =>
           prev.map((u) => {
             if (u.id === userId && !u.assignedServiceIds.includes(serviceId)) {
@@ -79,6 +81,9 @@ export function useAdmin(isAdmin: boolean = false, adminId?: number, company?: s
           })
         );
         return true;
+      }
+      if (res.message) {
+        setActionError(res.message);
       }
       return false;
     },

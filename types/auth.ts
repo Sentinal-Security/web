@@ -23,11 +23,13 @@ export interface RegisterPayload {
   fullName: string;
   role?: "ADMIN" | "HR" | "FINANCE" | "DEVOPS" | "USER" | string;
   company?: string;
+  newsletterSubscribed?: boolean;
 }
 
 export interface LoginPayload {
   email: string;
   password: string;
+  newsletterSubscribed?: boolean;
 }
 
 export interface ChangePasswordPayload {
