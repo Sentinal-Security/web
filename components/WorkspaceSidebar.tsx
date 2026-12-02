@@ -310,14 +310,14 @@ export default function WorkspaceSidebar({
                 </Link>
               )}
 
-              {/* Developer Section */}
-              {!isEnterpriseEmployee && !isPersonalAccount && !effectiveCollapsed && (
+              {/* Developer Section (Admin only) */}
+              {isAdmin && !effectiveCollapsed && (
                 <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Developer
                 </div>
               )}
 
-              {!isEnterpriseEmployee && !isPersonalAccount && (
+              {isAdmin && (
                 <Link
                   href="/docs"
                   title="API & Documentation"
