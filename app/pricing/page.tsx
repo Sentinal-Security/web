@@ -16,7 +16,15 @@ import {
   validateSsoSession,
 } from "@/lib/api";
 
-type PlanKey = "COMMUNITY" | "PROFESSIONAL" | "ENTERPRISE" | "PERSONAL_PLUS" | "PERSONAL_FAMILY";
+type PlanKey =
+  | "COMMUNITY"
+  | "INDIVIDUAL_PRO"
+  | "INDIVIDUAL_ULTRA"
+  | "PROFESSIONAL"
+  | "ENTERPRISE"
+  | "ENTERPRISE_ULTRA"
+  | "PERSONAL_PLUS"
+  | "PERSONAL_FAMILY";
 
 interface PlanTier {
   id: PlanKey;
@@ -117,57 +125,69 @@ export default function PricingPage() {
   const organizationTiers: PlanTier[] = [
     {
       id: "COMMUNITY",
-      name: "Community / Evaluation",
-      description: "Designed for coursework evaluation, students, and independent identity testing.",
+      name: "Base / Free",
+      description: "Starter workspace for evaluation, coursework, and small teams.",
       monthlyPrice: 0,
       annualPrice: 0,
       cadence: "forever free",
-      badge: "Coursework Standard",
+      badge: "Base Plan",
       highlighted: false,
       features: [
-        "Up to 5 Connected SSO Applications",
+        "Up to 3 Connected Applications",
+        "Up to 5 Users Assigned per Application",
         "RFC 6238 TOTP Multi-Factor Authentication",
-        "Supabase PostgreSQL Session Pooler over IPv4",
         "Mobile Authenticator Android APK Access",
         "Standard BCrypt Credential Hashing",
-        "Public REST API Gateway & Documentation",
       ],
     },
     {
       id: "PROFESSIONAL",
-      name: "Professional Team",
-      description: "Enterprise access governance and push authorization for engineering teams.",
+      name: "Organization Pro",
+      description: "Expanded application capacity and user coverage for growing teams.",
       monthlyPrice: 18,
       annualPrice: 14,
-      cadence: "per member / month",
+      cadence: "per workspace / month",
       badge: "Most Popular",
       highlighted: true,
       features: [
-        "Unlimited Connected Enterprise SSO Applications",
+        "Up to 5 Connected Applications",
+        "Up to 50 Users Assigned per Application",
         "Dual-Factor Push Authorization",
         "Central IAM Admin User Roster & Batch Provisioning",
         "Multi-Tenant Workspace & Company Isolation",
-        "Render Keep-Alive Inactivity Sleep Mitigation",
-        "Dynamic Client Token Handoff & Session Validation",
-        "Priority Coursework Demonstration Support",
       ],
     },
     {
       id: "ENTERPRISE",
-      name: "Enterprise Zero-Trust",
-      description: "Dedicated infrastructure, custom protocol mapping, and compliance controls.",
-      monthlyPrice: 79,
-      annualPrice: 69,
+      name: "Enterprise",
+      description: "High-scale application governance and compliance controls.",
+      monthlyPrice: 49,
+      annualPrice: 39,
       cadence: "per tenant / month",
-      badge: "Maximum Security",
+      badge: "Scale",
       highlighted: false,
       features: [
-        "Dedicated Supabase PostgreSQL Connection Pooler",
+        "Up to 25 Connected Applications",
+        "Up to 250 Users Assigned per Application",
         "Custom OAuth 2.0, SAML 2.0 & Webhook Integration",
         "Custom Push Approval & Session Expiry Policies",
+        "Full Audit Log Export to SIEM (JSON / CSV)",
+      ],
+    },
+    {
+      id: "ENTERPRISE_ULTRA",
+      name: "Enterprise Ultra",
+      description: "Unrestricted applications, unlimited user seats, and dedicated SLA.",
+      monthlyPrice: 99,
+      annualPrice: 79,
+      cadence: "per tenant / month",
+      badge: "Unlimited",
+      highlighted: false,
+      features: [
+        "Unlimited Connected Applications",
+        "Unlimited Users Assigned per Application",
         "Role-Based Access Control (RBAC) Hierarchy",
         "99.95% API Availability Guarantee",
-        "Full Audit Log Export to SIEM (JSON / CSV)",
         "Direct IAM Technical Engineering Guidance",
       ],
     },
@@ -176,48 +196,48 @@ export default function PricingPage() {
   const personalTiers: PlanTier[] = [
     {
       id: "COMMUNITY",
-      name: "Personal Free",
-      description: "Essential personal password manager and two-factor vault for everyday use.",
+      name: "Individual Base",
+      description: "Essential personal password vault and two-factor protection.",
       monthlyPrice: 0,
       annualPrice: 0,
       cadence: "forever free",
-      badge: "Starter Vault",
+      badge: "Base Plan",
       highlighted: false,
       features: [
-        "Up to 15 Saved Vault Passwords",
+        "Up to 3 Connected Websites / Vault Apps",
+        "1 Assigned Owner Account per App",
         "Browser Autofill Extension Access",
         "TOTP & Email Two-Factor Authentication",
-        "Local Device Biometric Unlock",
       ],
     },
     {
-      id: "PERSONAL_PLUS",
-      name: "Personal Plus",
-      description: "Unlimited password storage, cross-device sync, and breach alerts for individuals.",
+      id: "INDIVIDUAL_PRO",
+      name: "Individual Pro",
+      description: "Expanded personal vault capacity and cross-device sync.",
       monthlyPrice: 4,
       annualPrice: 3,
       cadence: "per month",
       badge: "Best Value",
       highlighted: true,
       features: [
-        "Unlimited Saved Passwords & Secure Notes",
+        "Up to 15 Connected Websites / Vault Apps",
+        "1 Assigned Owner Account per App",
         "Cross-Device Vault Sync (Web, Extension & Mobile)",
-        "Password Health & Reuse Watch Alerts",
         "Emergency Recovery Codes & Priority Support",
       ],
     },
     {
-      id: "PERSONAL_FAMILY",
-      name: "Personal Family",
-      description: "Private multi-vault protection and encrypted sharing for up to 5 people.",
+      id: "INDIVIDUAL_ULTRA",
+      name: "Individual Ultra",
+      description: "Unlimited personal apps and shared vault access for up to 5 members.",
       monthlyPrice: 9,
       annualPrice: 7,
       cadence: "per month",
-      badge: "Up to 5 Vaults",
+      badge: "Unlimited Apps",
       highlighted: false,
       features: [
-        "Up to 5 Private Personal Vaults",
-        "Encrypted Credential Sharing Links",
+        "Unlimited Connected Websites / Vault Apps",
+        "Up to 5 Shared Users per Application",
         "Hardware Key & Passkey-Ready Storage",
         "Automated Encrypted Vault Backups",
       ],
@@ -228,10 +248,11 @@ export default function PricingPage() {
 
   const getTierTotal = (tier: PlanTier, annual: boolean): number => {
     if (tier.id === "COMMUNITY") return 0;
-    if (tier.id === "PERSONAL_PLUS") return annual ? 36.0 : 4.0;
-    if (tier.id === "PERSONAL_FAMILY") return annual ? 84.0 : 9.0;
+    if (tier.id === "INDIVIDUAL_PRO" || tier.id === "PERSONAL_PLUS") return annual ? 36.0 : 4.0;
+    if (tier.id === "INDIVIDUAL_ULTRA" || tier.id === "PERSONAL_FAMILY") return annual ? 84.0 : 9.0;
     if (tier.id === "PROFESSIONAL") return annual ? 168.0 : 18.0;
-    return annual ? 828.0 : 79.0;
+    if (tier.id === "ENTERPRISE") return annual ? 468.0 : 49.0;
+    return annual ? 948.0 : 99.0;
   };
 
   const handleSelectTier = (tier: PlanTier) => {
