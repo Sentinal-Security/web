@@ -279,7 +279,7 @@ export default function PlansPage() {
       showNoticeModal({
         title: "Admin Permission Required",
         message: `Only administrators of ${companyName} can change the workspace subscription plan.`,
-        type: "warning",
+        type: "info",
       });
       return;
     }

@@ -530,7 +530,11 @@ export default function PricingPage() {
         </div>
 
         {/* Pricing Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-stretch mb-20">
+        <div
+          className={`grid grid-cols-1 gap-6 sm:gap-8 items-stretch mb-20 ${
+            tiers.length === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"
+          }`}
+        >
           {tiers.map((tier) => {
             const isCurrent = currentTier === tier.id;
             const priceDisplay = tier.monthlyPrice === 0

@@ -18,6 +18,7 @@ import {
   revokeAdminUserSessions,
   validateSsoSession,
   logoutSession,
+  fetchBillingTier,
 } from "@/lib/api";
 import { SecurityAuditPanel } from "@/components/SecurityAuditPanel";
 import { AdminTransactionsPanel } from "@/components/AdminTransactionsPanel";
@@ -129,6 +130,21 @@ export default function UserManagementPage() {
 
   // Integrations Hook (to get catalog services for assignment)
   const { apps: catalogServices } = useIntegrations(currentUser?.userId);
+
+  const [planLimits, setPlanLimits] = useState<{
+    maxApps: number;
+    maxUsersPerApp: number;
+    displayName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!currentUser?.userId) return;
+    fetchBillingTier(currentUser.userId, currentUser.company).then((res) => {
+      if (res.success && res.data?.limits) {
+        setPlanLimits(res.data.limits);
+      }
+    });
+  }, [currentUser?.userId, currentUser?.company]);
 
   // Filter & Search State
   const [searchQuery, setSearchQuery] = useState("");
@@ -2355,6 +2371,15 @@ export default function UserManagementPage() {
               </button>
             </div>
 
+            {actionError && (
+              <div className="mb-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between gap-2">
+                <span>{actionError}</span>
+                <Link href="/plans" className="text-cyan-300 hover:underline font-semibold shrink-0">
+                  Upgrade Plan
+                </Link>
+              </div>
+            )}
+
             <div className="max-h-64 overflow-y-auto space-y-2 mb-4">
               {catalogServices.length === 0 ? (
                 <p className="text-xs text-slate-400 py-4 text-center">
@@ -2364,6 +2389,9 @@ export default function UserManagementPage() {
                 catalogServices.map((svc) => {
                   const svcId = typeof svc.id === "number" ? svc.id : Number(svc.id);
                   const isAssigned = assignModalUser.assignedServiceIds?.includes(svcId);
+                  const assignedCount = users.filter((u) => u.assignedServiceIds?.includes(svcId)).length;
+                  const maxUsersPerApp = planLimits?.maxUsersPerApp ?? -1;
+                  const isAtCap = maxUsersPerApp > 0 && assignedCount >= maxUsersPerApp;
                   return (
                     <div
                       key={svc.id}
@@ -2371,7 +2399,9 @@ export default function UserManagementPage() {
                     >
                       <div>
                         <span className="text-xs font-bold text-white block">{svc.name}</span>
-                        <span className="text-[11px] text-slate-400">{svc.category}</span>
+                        <span className="text-[11px] text-slate-400">
+                          {svc.category} &middot; {assignedCount} / {maxUsersPerApp < 0 ? "Unlimited" : maxUsersPerApp} users
+                        </span>
                       </div>
                       {isAssigned ? (
                         <button
@@ -2381,6 +2411,14 @@ export default function UserManagementPage() {
                         >
                           Revoke
                         </button>
+                      ) : isAtCap ? (
+                        <Link
+                          href="/plans"
+                          className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold hover:bg-amber-500/25 transition-all"
+                          title="User assignment limit reached for this application. Upgrade your plan to assign more users."
+                        >
+                          Limit Reached
+                        </Link>
                       ) : (
                         <button
                           type="button"
