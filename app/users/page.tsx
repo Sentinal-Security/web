@@ -22,6 +22,7 @@ import {
 import { SecurityAuditPanel } from "@/components/SecurityAuditPanel";
 import { AdminTransactionsPanel } from "@/components/AdminTransactionsPanel";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
+import { NotificationBell } from "@/components/NotificationBell";
 import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
 import WorkspaceSidebar from "@/components/WorkspaceSidebar";
 import { useInactivityTimeout } from "@/hooks/useInactivityTimeout";
@@ -713,6 +714,7 @@ export default function UserManagementPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          <NotificationBell userId={currentUser?.userId} company={currentUser?.company} />
           <ThemeToggleButton />
           <Link
             href="/dashboard"

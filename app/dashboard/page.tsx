@@ -7,6 +7,7 @@ import { User, MfaSetupResponse } from "@/types/auth";
 import { AppIntegration, IntegrationType } from "@/types/integration";
 import { getStoredSession, updateStoredUser, clearSession } from "@/lib/session";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
+import { NotificationBell } from "@/components/NotificationBell";
 import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
 import WorkspaceSidebar from "@/components/WorkspaceSidebar";
 import { useMfa } from "@/hooks/useMfa";
@@ -1344,6 +1345,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <NotificationBell userId={user?.userId} company={user?.company} />
             <ThemeToggleButton />
             {/* Gateway Status */}
             <div className="hidden lg:inline-flex items-center gap-1.5 px-2 py-1 text-[11px] text-slate-400 font-mono">
