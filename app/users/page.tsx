@@ -503,32 +503,6 @@ export default function UserManagementPage() {
   }, [isAdmin, currentUser?.company, loadOrgPolicy, loadAdminSessions]);
 
   // Policy Handlers
-  const handleTogglePolicyMfa = async () => {
-    if (!currentUser?.company) return;
-    setPolicySaving(true);
-    setPolicyFeedback(null);
-    const nextVal = !orgPolicy?.mfaEnforced;
-    const res = await updateOrganizationPolicy({
-      adminId: currentUser.userId,
-      company: currentUser.company,
-      mfaEnforced: nextVal,
-      sessionDurationHours: orgPolicy?.sessionDurationHours || 24,
-    });
-    setPolicySaving(false);
-    if (res.success && res.data) {
-      setOrgPolicy(res.data);
-      setPolicyFeedback({
-        type: "success",
-        text: `Organization policy updated: Multi-Factor Authentication is now ${nextVal ? "ENFORCED" : "OPTIONAL"}.`,
-      });
-    } else {
-      setPolicyFeedback({
-        type: "error",
-        text: res.message || "Failed to update organization security policy.",
-      });
-    }
-  };
-
   const handleUpdateSessionDuration = async (nextHours: number) => {
     if (!currentUser?.company) return;
     setPolicySaving(true);
@@ -938,13 +912,6 @@ export default function UserManagementPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
             </svg>
             <span>Compliance Policy</span>
-            <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded uppercase font-bold border ${
-              orgPolicy?.mfaEnforced
-                ? "bg-emerald-950 text-emerald-300 border-emerald-800"
-                : "bg-slate-800 text-slate-400 border-slate-700"
-            }`}>
-              {orgPolicy?.mfaEnforced ? "MFA Enforced" : "MFA Optional"}
-            </span>
           </button>
 
           <button
@@ -1182,51 +1149,10 @@ export default function UserManagementPage() {
                 <div>
                   <h3 className="text-lg font-bold text-white tracking-tight">Organization Security &amp; Compliance Policy</h3>
                   <p className="text-xs text-slate-400 mt-1">
-                    Enforce enterprise-wide zero trust authentication mandates across workspace{" "}
+                    Configure session lifetime policies across workspace{" "}
                     <span className="text-cyan-400 font-mono">@{currentUser?.company || "Organization"}</span>.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs font-bold px-3 py-1 rounded-full border ${
-                    orgPolicy?.mfaEnforced
-                      ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                      : "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                  }`}>
-                    {orgPolicy?.mfaEnforced ? "POLICY: MFA ENFORCED" : "POLICY: OPTIONAL MFA"}
-                  </span>
-                </div>
-              </div>
-
-              {/* Mandatory MFA Policy Card */}
-              <div className="p-5 rounded-xl bg-slate-950/80 border border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-bold text-white">Mandatory Two-Factor Authentication Enforcement</h4>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800">
-                      NIST SP 800-63B
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-400 max-w-2xl leading-relaxed">
-                    When active, all employee accounts in this company are strictly required to pair a mobile authenticator device. Users who log in without MFA will be blocked from accessing connected SSO client applications (Acme HR, FinTech Payroll, DevOps Command) and redirected to immediate pairing.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={policySaving}
-                  onClick={handleTogglePolicyMfa}
-                  className={`px-5 py-2.5 rounded-xl text-xs font-extrabold tracking-wider transition-all cursor-pointer shrink-0 shadow-lg ${
-                    orgPolicy?.mfaEnforced
-                      ? "bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40"
-                      : "bg-emerald-400 hover:bg-emerald-300 text-slate-950 shadow-emerald-500/20"
-                  }`}
-                >
-                  {policySaving
-                    ? "UPDATING POLICY..."
-                    : orgPolicy?.mfaEnforced
-                    ? "DISABLE MANDATORY MFA"
-                    : "ENFORCE MFA COMPANY-WIDE"}
-                </button>
               </div>
 
               {/* Session Duration Card */}
