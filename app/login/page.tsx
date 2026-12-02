@@ -598,7 +598,6 @@ function LoginPageContent() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
   const [captchaVerified, setCaptchaVerified] = useState(false);
   const [validationError, setValidationError] = useState("");
 
@@ -804,7 +803,6 @@ function LoginPageContent() {
       const res = await login({
         email: email.trim(),
         password,
-        newsletterSubscribed,
       });
 
       if (res.success && res.userId) {
@@ -2044,23 +2042,6 @@ function LoginPageContent() {
                     >
                       Forgot password?
                     </Link>
-                  </div>
-
-                  {/* Mautic Newsletter Opt-In */}
-                  <div className="flex items-center mb-4 text-xs">
-                    <input
-                      type="checkbox"
-                      id="newsletterSubscribed"
-                      checked={newsletterSubscribed}
-                      onChange={(e) => setNewsletterSubscribed(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-600 bg-[#18293d] text-cyan-400 accent-cyan-400 cursor-pointer"
-                    />
-                    <label
-                      htmlFor="newsletterSubscribed"
-                      className="text-slate-300 ml-2 cursor-pointer select-none"
-                    >
-                      Agree to Sentinel newsletter &amp; email updates
-                    </label>
                   </div>
 
                   <DemoCaptcha verified={captchaVerified} onVerifyChange={setCaptchaVerified} />

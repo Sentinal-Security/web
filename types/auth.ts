@@ -23,6 +23,7 @@ export interface RegisterPayload {
   fullName: string;
   role?: "ADMIN" | "HR" | "FINANCE" | "DEVOPS" | "USER" | string;
   company?: string;
+  newsletterSubscribed?: boolean;
 }
 
 export interface LoginPayload {

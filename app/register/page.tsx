@@ -21,6 +21,7 @@ export default function RegisterPage() {
   const [company, setCompany] = useState("");
   const [companyManual, setCompanyManual] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
   const [captchaVerified, setCaptchaVerified] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [activationPending, setActivationPending] = useState<{ email: string } | null>(null);
@@ -107,6 +108,7 @@ export default function RegisterPage() {
       fullName: fullName.trim(),
       role,
       company: resolvedCompany || undefined,
+      newsletterSubscribed,
     });
 
     if (res.success) {
@@ -549,7 +551,7 @@ export default function RegisterPage() {
               </div>
 
               {/* Terms and Privacy Policy Checkbox */}
-              <div className="flex items-center gap-2.5 mt-2 mb-6 cursor-pointer">
+              <div className="flex items-center gap-2.5 mt-2 mb-3 cursor-pointer">
                 <input
                   type="checkbox"
                   id="agreeTerms"
@@ -569,6 +571,23 @@ export default function RegisterPage() {
                   >
                     Terms and Privacy Policy
                   </Link>
+                </label>
+              </div>
+
+              {/* Newsletter Opt-In Checkbox */}
+              <div className="flex items-center gap-2.5 mb-6 cursor-pointer">
+                <input
+                  type="checkbox"
+                  id="newsletterSubscribed"
+                  checked={newsletterSubscribed}
+                  onChange={(e) => setNewsletterSubscribed(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-700 bg-[#131926] text-cyan-400 accent-cyan-400 cursor-pointer"
+                />
+                <label
+                  htmlFor="newsletterSubscribed"
+                  className="text-xs text-slate-400 cursor-pointer select-none"
+                >
+                  Agree to Sentinel newsletter &amp; email updates
                 </label>
               </div>
 
