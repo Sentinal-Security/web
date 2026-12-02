@@ -355,6 +355,84 @@ export default function DashboardPage() {
     }
   };
 
+  const dispatchVaultAutofillLaunch = (params: {
+    app: AppIntegration;
+    destination: string;
+    isExternal: boolean;
+    vaultUsername: string;
+    vaultPassword: string;
+  }) => {
+    if (typeof window === "undefined") return;
+    setVaultAutofillError(null);
+    setVaultAutofillDispatched(true);
+
+    const stored = getStoredSession();
+    window.dispatchEvent(
+      new CustomEvent("SENTINEL_SESSION_RESPONSE", {
+        detail: {
+          isLoggedIn: Boolean(stored?.user || user),
+          user: stored?.user || user || null,
+          token: stored?.token,
+        },
+      })
+    );
+
+    const showFallbackModal = (errMsg: string) => {
+      setVaultAutofillDispatched(false);
+      setVaultAutofillError(errMsg);
+      setServiceApprovalModal({
+        app: params.app,
+        challengeId: 0,
+        matchCode: "",
+        status: "APPROVED",
+        destination: params.destination,
+        isExternal: params.isExternal,
+        isVault: true,
+        vaultUsername: params.vaultUsername,
+        vaultPassword: params.vaultPassword,
+      });
+    };
+
+    let settled = false;
+    const onResult = (ev: Event) => {
+      settled = true;
+      window.removeEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onResult);
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail && detail.success) {
+        setVaultAutofillDispatched(false);
+        setServiceApprovalModal(null);
+      } else {
+        const reason = detail?.reason;
+        showFallbackModal(
+          reason === "NOT_LOGGED_IN"
+            ? "Extension session wasn't synced. Reload the extension or use Copy Password & Open below."
+            : "Autofill bridge couldn't launch this tab automatically. Reload extension v1.2.0 or use Copy Password & Open."
+        );
+      }
+    };
+
+    window.addEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onResult);
+    window.dispatchEvent(
+      new CustomEvent("SENTINEL_VAULT_LAUNCH", {
+        detail: {
+          destination: params.destination,
+          username: params.vaultUsername || user?.email || "",
+          password: params.vaultPassword || "",
+          appName: params.app.name,
+        },
+      })
+    );
+
+    setTimeout(() => {
+      if (!settled) {
+        window.removeEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onResult);
+        showFallbackModal(
+          "Your loaded extension did not respond. Download & reload v1.2.0 from Setup Guide, or click Copy Password & Open."
+        );
+      }
+    }, 1500);
+  };
+
   // Complete a launch after the user proved MFA (mobile approval challengeId or TOTP code).
   // The backend validates the proof; this returns an error message on failure.
   const finalizeServiceLaunch = async (
@@ -392,7 +470,18 @@ export default function DashboardPage() {
       vaultPassword,
     } : null));
 
-    if (!isVault) {
+    if (isVault) {
+      if (isExtensionInstalled) {
+        setServiceApprovalModal(null);
+        dispatchVaultAutofillLaunch({
+          app,
+          destination,
+          isExternal,
+          vaultUsername,
+          vaultPassword,
+        });
+      }
+    } else {
       setTimeout(() => {
         openLaunchTarget(destination, isExternal);
         setServiceApprovalModal(null);
@@ -565,17 +654,29 @@ export default function DashboardPage() {
 
       const { destination, isExternal } = buildLaunchTarget(app, launchData);
       if (isVaultApp) {
-        setServiceApprovalModal({
-          app,
-          challengeId: 0,
-          matchCode: "",
-          status: "APPROVED",
-          destination,
-          isExternal,
-          isVault: true,
-          vaultUsername: launchData?.vaultUsername || app.vaultUsername || "",
-          vaultPassword: launchData?.vaultPassword || "",
-        });
+        const vUser = launchData?.vaultUsername || app.vaultUsername || "";
+        const vPass = launchData?.vaultPassword || "";
+        if (isExtensionInstalled) {
+          dispatchVaultAutofillLaunch({
+            app,
+            destination,
+            isExternal,
+            vaultUsername: vUser,
+            vaultPassword: vPass,
+          });
+        } else {
+          setServiceApprovalModal({
+            app,
+            challengeId: 0,
+            matchCode: "",
+            status: "APPROVED",
+            destination,
+            isExternal,
+            isVault: true,
+            vaultUsername: vUser,
+            vaultPassword: vPass,
+          });
+        }
       } else {
         openLaunchTarget(destination, isExternal);
       }
@@ -3413,62 +3514,15 @@ export default function DashboardPage() {
                         )}
                         <button
                           type="button"
-                          onClick={() => {
-                            if (typeof window === "undefined") return;
-                            setVaultAutofillError(null);
-                            setVaultAutofillDispatched(true);
-
-                            const stored = getStoredSession();
-                            window.dispatchEvent(
-                              new CustomEvent("SENTINEL_SESSION_RESPONSE", {
-                                detail: {
-                                  isLoggedIn: Boolean(stored?.user || user),
-                                  user: stored?.user || user || null,
-                                  token: stored?.token,
-                                },
-                              })
-                            );
-
-                            let settled = false;
-                            const onResult = (ev: Event) => {
-                              settled = true;
-                              window.removeEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onResult);
-                              const detail = (ev as CustomEvent)?.detail;
-                              if (detail && detail.success) {
-                                setTimeout(() => setVaultAutofillDispatched(false), 3500);
-                              } else {
-                                setVaultAutofillDispatched(false);
-                                const reason = detail?.reason;
-                                setVaultAutofillError(
-                                  reason === "NOT_LOGGED_IN"
-                                    ? "Extension session wasn't synced. Reload the extension or use Copy Password & Open below."
-                                    : "Autofill bridge couldn't launch this tab automatically. Reload extension v1.2.0 or use Copy Password & Open."
-                                );
-                              }
-                            };
-
-                            window.addEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onResult);
-                            window.dispatchEvent(
-                              new CustomEvent("SENTINEL_VAULT_LAUNCH", {
-                                detail: {
-                                  destination: serviceApprovalModal.destination,
-                                  username: serviceApprovalModal.vaultUsername || user?.email || "",
-                                  password: serviceApprovalModal.vaultPassword || "",
-                                  appName: serviceApprovalModal.app.name,
-                                },
-                              })
-                            );
-
-                            setTimeout(() => {
-                              if (!settled) {
-                                window.removeEventListener("SENTINEL_VAULT_LAUNCH_RESULT", onResult);
-                                setVaultAutofillDispatched(false);
-                                setVaultAutofillError(
-                                  "Your loaded extension did not respond. Download & reload v1.2.0 from Setup Guide, or click Copy Password & Open."
-                                );
-                              }
-                            }, 1500);
-                          }}
+                          onClick={() =>
+                            dispatchVaultAutofillLaunch({
+                              app: serviceApprovalModal.app,
+                              destination: serviceApprovalModal.destination || "",
+                              isExternal: Boolean(serviceApprovalModal.isExternal),
+                              vaultUsername: serviceApprovalModal.vaultUsername || "",
+                              vaultPassword: serviceApprovalModal.vaultPassword || "",
+                            })
+                          }
                           className="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition-all shadow-md shadow-cyan-500/20 cursor-pointer flex items-center justify-center gap-2"
                         >
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
