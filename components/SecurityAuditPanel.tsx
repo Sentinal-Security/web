@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuditLogs } from "@/hooks/useAuditLogs";
 import { AuditCategory, AuditSeverity } from "@/types/audit";
 import { summarizeUserAgent } from "@/lib/csvExport";
@@ -30,6 +30,17 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
 
   const [expandedLogId, setExpandedLogId] = useState<number | null>(null);
   const [showRawJson, setShowRawJson] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 10;
+
+  const totalPages = Math.max(1, Math.ceil(logs.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStart = (safePage - 1) * PAGE_SIZE;
+  const paginatedLogs = logs.slice(pageStart, pageStart + PAGE_SIZE);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedCategory, selectedSeverity]);
 
   const categoryOptions: { label: string; value: AuditCategory }[] = [
     { label: "All Activity", value: "ALL" },
@@ -245,99 +256,174 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-white/10 bg-slate-950/60 text-[10px] uppercase font-bold tracking-wider text-slate-400">
-                  <th className="py-3 px-4">Timestamp</th>
-                  <th className="py-3 px-4">Actor</th>
-                  <th className="py-3 px-4">Action & Category</th>
-                  <th className="py-3 px-4">Resource / Summary</th>
-                  <th className="py-3 px-4">Network & Client</th>
-                  <th className="py-3 px-4 text-right">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5 text-xs">
-                {logs.map((record) => {
-                  const isExpanded = expandedLogId === record.id;
-                  return (
-                    <tr
-                      key={record.id}
-                      className="hover:bg-white/[0.02] transition-colors group cursor-pointer"
-                      onClick={() => {
-                        setShowRawJson(false);
-                        setExpandedLogId(isExpanded ? null : record.id);
-                      }}
-                    >
-                      {/* Timestamp */}
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-slate-400 whitespace-nowrap">
-                        {record.createdAt}
-                      </td>
+          <>
+            {/* Mobile / Narrow Stacked List (no horizontal swipe) */}
+            <div className="md:hidden divide-y divide-white/5">
+              {paginatedLogs.map((record) => {
+                const isExpanded = expandedLogId === record.id;
+                return (
+                  <div
+                    key={record.id}
+                    onClick={() => {
+                      setShowRawJson(false);
+                      setExpandedLogId(isExpanded ? null : record.id);
+                    }}
+                    className="p-4 space-y-2 hover:bg-white/[0.02] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold ${getCategoryBadge(record.category)}`}>
+                          {record.actionType}
+                        </span>
+                        <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border uppercase ${getSeverityBadge(record.severity)}`}>
+                          {record.severity}
+                        </span>
+                      </div>
+                      <span className="font-mono text-[10px] text-slate-400">{record.createdAt}</span>
+                    </div>
+                    <div className="text-xs font-semibold text-white break-all">
+                      {record.userEmail || "System Daemon"}
+                      {record.company ? <span className="text-[10px] text-slate-500 font-mono ml-1.5">@{record.company}</span> : null}
+                    </div>
+                    <p className="text-xs text-slate-300 break-words">
+                      {record.details || "No metadata description provided."}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 pt-1 text-[10px] font-mono text-slate-500">
+                      <span className="truncate">{record.ipAddress || "127.0.0.1"}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowRawJson(false);
+                          setExpandedLogId(record.id);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300 hover:text-white cursor-pointer shrink-0"
+                      >
+                        Inspect
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
-                      {/* Actor */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="font-semibold text-white">
-                          {record.userEmail || "System Daemon"}
-                        </div>
-                        {record.company && (
-                          <span className="text-[10px] text-slate-500 font-mono">
-                            @{record.company}
-                          </span>
-                        )}
-                      </td>
+            {/* Desktop Table (fixed layout, wraps cleanly, no horizontal scroll) */}
+            <div className="hidden md:block">
+              <table className="w-full table-fixed text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/10 bg-slate-950/60 text-[10px] uppercase font-bold tracking-wider text-slate-400">
+                    <th className="py-3 px-3 w-[15%]">Timestamp</th>
+                    <th className="py-3 px-3 w-[18%]">Actor</th>
+                    <th className="py-3 px-3 w-[20%]">Action &amp; Category</th>
+                    <th className="py-3 px-3 w-[27%]">Resource / Summary</th>
+                    <th className="py-3 px-3 w-[12%]">Network</th>
+                    <th className="py-3 px-3 w-[8%] text-right">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 text-xs">
+                  {paginatedLogs.map((record) => {
+                    const isExpanded = expandedLogId === record.id;
+                    return (
+                      <tr
+                        key={record.id}
+                        className="hover:bg-white/[0.02] transition-colors group cursor-pointer"
+                        onClick={() => {
+                          setShowRawJson(false);
+                          setExpandedLogId(isExpanded ? null : record.id);
+                        }}
+                      >
+                        <td className="py-3 px-3 font-mono text-[11px] text-slate-400 break-words">
+                          {record.createdAt}
+                        </td>
 
-                      {/* Action & Category */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase font-bold ${getCategoryBadge(record.category)}`}>
-                            {record.actionType}
-                          </span>
-                          <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded border uppercase ${getSeverityBadge(record.severity)}`}>
-                            {record.severity}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Resource / Summary */}
-                      <td className="py-3.5 px-4 max-w-xs md:max-w-md">
-                        <div className="text-slate-200 font-medium truncate">
-                          {record.details || "No metadata description provided."}
-                        </div>
-                        {record.targetResource && (
-                          <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5">
-                            Target: {record.targetResource}
+                        <td className="py-3 px-3 break-words">
+                          <div className="font-semibold text-white break-all">
+                            {record.userEmail || "System Daemon"}
                           </div>
-                        )}
-                      </td>
+                          {record.company && (
+                            <span className="text-[10px] text-slate-500 font-mono">
+                              @{record.company}
+                            </span>
+                          )}
+                        </td>
 
-                      {/* Network & Client */}
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-slate-400 whitespace-nowrap">
-                        <div>{record.ipAddress || "127.0.0.1"}</div>
-                        <div className="text-[10px] text-slate-500 truncate max-w-[120px]">
-                          {record.userAgent || "Unknown"}
-                        </div>
-                      </td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border uppercase font-bold break-all ${getCategoryBadge(record.category)}`}>
+                              {record.actionType}
+                            </span>
+                            <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded border uppercase ${getSeverityBadge(record.severity)}`}>
+                              {record.severity}
+                            </span>
+                          </div>
+                        </td>
 
-                      {/* Detail Modal Trigger */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setShowRawJson(false);
-                            setExpandedLogId(record.id);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 hover:border-white/25 text-[11px] text-slate-300 hover:text-white transition-all cursor-pointer"
-                        >
-                          Inspect
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <td className="py-3 px-3">
+                          <div className="text-slate-200 font-medium line-clamp-2 break-words">
+                            {record.details || "No metadata description provided."}
+                          </div>
+                          {record.targetResource && (
+                            <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5">
+                              Target: {record.targetResource}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-3 font-mono text-[11px] text-slate-400 break-all">
+                          <div>{record.ipAddress || "127.0.0.1"}</div>
+                          <div className="text-[10px] text-slate-500 truncate">
+                            {record.userAgent || "Unknown"}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowRawJson(false);
+                              setExpandedLogId(record.id);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 hover:border-white/25 text-[11px] text-slate-300 hover:text-white transition-all cursor-pointer"
+                          >
+                            Inspect
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Bar (10 per page) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-white/10 bg-slate-950/50 text-xs text-slate-400">
+              <span className="font-mono text-[11px]">
+                Showing {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, logs.length)} of {logs.length}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1 rounded-lg bg-slate-900 border border-white/10 text-slate-200 hover:border-white/25 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Previous
+                </button>
+                <span className="font-mono text-[11px] text-slate-300 px-1">
+                  Page {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1 rounded-lg bg-slate-900 border border-white/10 text-slate-200 hover:border-white/25 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </>
         )}
 
         {/* Centered Inspection Modal Card for Selected Log */}
