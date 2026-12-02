@@ -28,6 +28,7 @@ export interface RegisterPayload {
 export interface LoginPayload {
   email: string;
   password: string;
+  newsletterSubscribed?: boolean;
 }
 
 export interface ChangePasswordPayload {
