@@ -24,6 +24,7 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
     lastRefreshedAt,
     refresh,
     exportAuditCsv,
+    exportAuditPdf,
   } = useAuditLogs(adminId, company);
 
   const [expandedLogId, setExpandedLogId] = useState<number | null>(null);
@@ -132,12 +133,25 @@ export function SecurityAuditPanel({ adminId, company }: SecurityAuditPanelProps
             type="button"
             onClick={exportAuditCsv}
             disabled={logs.length === 0}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition-all shadow-sm shadow-cyan-500/20 disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-white/10 hover:border-cyan-500/30 text-slate-200 text-xs font-semibold transition-all disabled:opacity-50 cursor-pointer"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+            <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
             <span>Export CSV</span>
+          </button>
+
+          {/* Readable Table / PDF Export Button */}
+          <button
+            type="button"
+            onClick={exportAuditPdf}
+            disabled={logs.length === 0}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-bold transition-all shadow-sm shadow-cyan-500/20 disabled:opacity-50 cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            <span>Export PDF / Table</span>
           </button>
         </div>
       </div>

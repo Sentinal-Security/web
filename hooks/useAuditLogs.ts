@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { SecurityAuditRecord, AuditCategory, AuditSeverity } from "@/types/audit";
 import { fetchAuditLogs } from "@/lib/api";
-import { exportCsvRows } from "@/lib/csvExport";
+import { exportCsvRows, exportTableReportPdf, summarizeUserAgent } from "@/lib/csvExport";
 
 export function useAuditLogs(adminId?: number, company?: string) {
   const [logs, setLogs] = useState<SecurityAuditRecord[]>([]);
@@ -82,12 +82,39 @@ export function useAuditLogs(adminId?: number, company?: string) {
       l.targetResource || "",
       l.details || "",
       l.ipAddress || "",
-      l.userAgent || "",
+      summarizeUserAgent(l.userAgent),
     ]);
 
     const dateStr = new Date().toISOString().slice(0, 10);
     exportCsvRows(`sentinel-audit-logs-${dateStr}.csv`, headers, rows);
   }, [logs]);
+
+  const exportAuditPdf = useCallback(() => {
+    if (!logs.length) return;
+
+    const headers = [
+      "Timestamp",
+      "Actor",
+      "Action & Category",
+      "Resource / Summary",
+      "IP & Client",
+    ];
+
+    const rows = logs.map((l) => [
+      l.createdAt,
+      `${l.userEmail || "System"}${l.company ? ` (${l.company})` : ""}`,
+      `${l.actionType} [${l.severity} / ${l.category}]`,
+      `${l.targetResource ? `${l.targetResource}: ` : ""}${l.details || ""}`,
+      `${l.ipAddress || "N/A"}${l.userAgent ? ` | ${summarizeUserAgent(l.userAgent)}` : ""}`,
+    ]);
+
+    exportTableReportPdf(
+      "Sentinel Security — Audit Logs",
+      `Organization: ${(company || "All").toUpperCase()}`,
+      headers,
+      rows
+    );
+  }, [logs, company]);
 
   return {
     logs,
@@ -103,5 +130,6 @@ export function useAuditLogs(adminId?: number, company?: string) {
     lastRefreshedAt,
     refresh: loadLogs,
     exportAuditCsv,
+    exportAuditPdf,
   };
 }
