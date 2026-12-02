@@ -347,14 +347,25 @@ export default function DashboardPage() {
     return { destination, isExternal };
   };
 
-  const openLaunchTarget = (destination: string, isExternal: boolean) => {
+  const openLaunchTarget = (
+    destination: string,
+    isExternal: boolean,
+    preOpenedTab?: Window | null
+  ): boolean => {
     if (isExternal) {
-      const opened = window.open(destination, "_blank", "noopener,noreferrer");
-      if (!opened || opened.closed || typeof opened.closed === "undefined") {
-        window.location.assign(destination);
+      if (preOpenedTab && !preOpenedTab.closed) {
+        try {
+          preOpenedTab.opener = null;
+        } catch {}
+        preOpenedTab.location.href = destination;
+        preOpenedTab.focus();
+        return true;
       }
+      const opened = window.open(destination, "_blank", "noopener,noreferrer");
+      return Boolean(opened && !opened.closed);
     } else {
       router.push(destination);
+      return true;
     }
   };
 
@@ -486,8 +497,10 @@ export default function DashboardPage() {
       }
     } else {
       setTimeout(() => {
-        openLaunchTarget(destination, isExternal);
-        setServiceApprovalModal(null);
+        const opened = openLaunchTarget(destination, isExternal);
+        if (opened) {
+          setServiceApprovalModal(null);
+        }
       }, 700);
     }
     return { ok: true };
@@ -632,6 +645,11 @@ export default function DashboardPage() {
     }
 
     // Direct launch (MFA not enabled or not required for this app/vault item)
+    // Pre-open tab synchronously inside the click gesture so popup blockers never block it
+    const preOpenedTab =
+      !isVaultApp && app.loginUrl
+        ? window.open("about:blank", "_blank")
+        : null;
     setLaunchingAppId(String(app.id));
     try {
       let launchData: {
@@ -645,6 +663,7 @@ export default function DashboardPage() {
       if (app.backendId && user?.userId) {
         const res = await launchUserService(Number(app.backendId), { userId: user.userId });
         if (!res.success) {
+          if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close();
           setForbiddenModal({
             appName: app.name,
             title: "Launch Blocked",
@@ -657,6 +676,7 @@ export default function DashboardPage() {
 
       const { destination, isExternal } = buildLaunchTarget(app, launchData);
       if (isVaultApp) {
+        if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close();
         const vUser = launchData?.vaultUsername || app.vaultUsername || "";
         const vPass = launchData?.vaultPassword || "";
         if (isExtensionInstalled) {
@@ -681,7 +701,10 @@ export default function DashboardPage() {
           });
         }
       } else {
-        openLaunchTarget(destination, isExternal);
+        if (!isExternal && preOpenedTab && !preOpenedTab.closed) {
+          preOpenedTab.close();
+        }
+        openLaunchTarget(destination, isExternal, preOpenedTab);
       }
     } finally {
       setLaunchingAppId(null);
@@ -3612,7 +3635,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
               ) : (
-                <div className="mt-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-2 animate-in fade-in duration-200">
+                <div className="mt-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-3 animate-in fade-in duration-200">
                   <div className="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center mx-auto text-emerald-400">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -3620,8 +3643,19 @@ export default function DashboardPage() {
                   </div>
                   <h4 className="text-sm font-bold text-emerald-300">Login Approved</h4>
                   <p className="text-xs text-slate-300">
-                    Redirecting to <strong>{serviceApprovalModal.app.name}</strong> workstation session...
+                    Opening <strong>{serviceApprovalModal.app.name}</strong> in a new tab...
                   </p>
+                  {serviceApprovalModal.destination && (
+                    <a
+                      href={serviceApprovalModal.destination}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setServiceApprovalModal(null)}
+                      className="inline-flex items-center justify-center gap-1.5 w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <span>Open {serviceApprovalModal.app.name} in New Tab</span>
+                    </a>
+                  )}
                 </div>
               )
             )}
