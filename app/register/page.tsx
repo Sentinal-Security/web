@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
-import { resendVerification } from "@/lib/api";
+import { resendVerification, checkWorkspaceAvailability } from "@/lib/api";
 import Footer from "@/app/partials/footer";
 import { PasswordEntropyMeter } from "@/components/PasswordEntropyMeter";
 import { PasswordToggleAdornment } from "@/components/PasswordToggleAdornment";
@@ -28,6 +28,29 @@ export default function RegisterPage() {
   const [resending, setResending] = useState(false);
   const [resendStatus, setResendStatus] = useState("");
   const [resendOk, setResendOk] = useState(true);
+  const [workspaceStatus, setWorkspaceStatus] = useState<"idle" | "checking" | "available" | "taken">("idle");
+  const [workspaceReason, setWorkspaceReason] = useState("");
+
+  useEffect(() => {
+    if (accountType !== "ENTERPRISE") {
+      setWorkspaceStatus("idle");
+      setWorkspaceReason("");
+      return;
+    }
+    const clean = company.trim().toLowerCase();
+    if (!clean) {
+      setWorkspaceStatus("idle");
+      setWorkspaceReason("");
+      return;
+    }
+    setWorkspaceStatus("checking");
+    const timer = setTimeout(async () => {
+      const res = await checkWorkspaceAvailability(clean);
+      setWorkspaceStatus(res.available ? "available" : "taken");
+      setWorkspaceReason(res.reason || "");
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [accountType, company]);
 
   const detectCompany = (val: string): string => {
     if (!val.includes("@")) return "";
@@ -408,11 +431,26 @@ export default function RegisterPage() {
                     <label className="block text-xs font-medium text-slate-300">
                       Company Workspace <span className="text-cyan-400 font-bold">*</span>
                     </label>
-                    {company && (
-                      <span className="text-[10px] text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20 font-mono">
-                        @{company}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {workspaceStatus === "checking" && (
+                        <span className="text-[10px] text-slate-400">Checking...</span>
+                      )}
+                      {workspaceStatus === "available" && (
+                        <span className="text-[10px] text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20 font-medium">
+                          Available
+                        </span>
+                      )}
+                      {workspaceStatus === "taken" && (
+                        <span className="text-[10px] text-rose-300 bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20 font-medium">
+                          {workspaceReason || "Already registered"}
+                        </span>
+                      )}
+                      {company && (
+                        <span className="text-[10px] text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20 font-mono">
+                          @{company}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <div className="relative flex items-center bg-[#131926] border border-slate-700/60 rounded-xl px-4 py-3.5 focus-within:border-cyan-400 focus-within:ring-1 focus-within:ring-cyan-400 transition-all">
                     <svg className="w-5 h-5 text-slate-400 mr-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -492,6 +530,27 @@ export default function RegisterPage() {
                     className="w-full bg-transparent border-none outline-none text-white text-sm placeholder-slate-500"
                   />
                 </div>
+                {(() => {
+                  if (accountType !== "ENTERPRISE" || !email.includes("@") || !company.trim()) return null;
+                  const atIdx = email.indexOf("@");
+                  const local = email.slice(0, atIdx).trim();
+                  const domain = email.slice(atIdx + 1).trim();
+                  const slug = company.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "");
+                  if (!local || !domain || !slug || local.includes("+")) return null;
+                  const aliasEmail = `${local}+${slug}@${domain}`;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompanyManual(true);
+                        setEmail(aliasEmail);
+                      }}
+                      className="mt-2 text-left text-[11px] text-cyan-300 hover:text-cyan-200 underline cursor-pointer block"
+                    >
+                      Use workspace alias: {aliasEmail} (delivers to {email.trim()})
+                    </button>
+                  );
+                })()}
               </div>
 
               {/* Password Input Field */}
