@@ -1101,6 +1101,28 @@ export async function revokeUserOtherSessions(
   }
 }
 
+export async function checkWorkspaceAvailability(
+  company: string
+): Promise<{ available: boolean; company: string; reason?: string }> {
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/api/auth/workspace-available?company=${encodeURIComponent(company.trim())}`,
+      { cache: "no-store" }
+    );
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.data) {
+      return {
+        available: Boolean(json.data.available),
+        company: json.data.company || company.trim().toLowerCase(),
+        reason: json.data.reason,
+      };
+    }
+    return { available: true, company: company.trim().toLowerCase() };
+  } catch {
+    return { available: true, company: company.trim().toLowerCase() };
+  }
+}
+
 export async function changeUserPassword(
   payload: ChangePasswordPayload
 ): Promise<{ success: boolean; message: string }> {

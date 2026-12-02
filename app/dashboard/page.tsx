@@ -3,14 +3,13 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { User, MfaSetupResponse } from "@/types/auth";
+import { User } from "@/types/auth";
 import { AppIntegration, IntegrationType } from "@/types/integration";
 import { getStoredSession, updateStoredUser, clearSession } from "@/lib/session";
 import { ThemeToggleButton } from "@/components/ThemeProvider";
 import { NotificationBell } from "@/components/NotificationBell";
 import { UserAvatar, resizeImageToAvatarDataUrl } from "@/components/UserAvatar";
 import WorkspaceSidebar from "@/components/WorkspaceSidebar";
-import { useMfa } from "@/hooks/useMfa";
 import { useIntegrations } from "@/hooks/useIntegrations";
 import { resolveServiceUrl } from "@/lib/integrations";
 import {
@@ -132,28 +131,7 @@ export default function DashboardPage() {
     probeGateway();
   };
 
-  const { setup, verifySetup, disable: disableMfaAction, loading: mfaLoading, error: mfaError, setError: setMfaError } = useMfa();
-  const [disableModalOpen, setDisableModalOpen] = useState(false);
-  const [disableLoading, setDisableLoading] = useState(false);
-  const [disableError, setDisableError] = useState("");
-
-  const handleConfirmDisableMfa = async () => {
-    if (!user) return;
-    setDisableLoading(true);
-    setDisableError("");
-
-    const res = await disableMfaAction(user.userId);
-    setDisableLoading(false);
-    if (res && res.success) {
-      updateStoredUser({ mfaEnabled: false });
-      setUser((prev) => (prev ? { ...prev, mfaEnabled: false } : null));
-      setDisableModalOpen(false);
-      setRecoveryCodes([]);
-      setRemainingRecoveryCount(0);
-    } else {
-      setDisableError(res?.message || "Failed to disable Two-Factor Authentication.");
-    }
-  };
+  const [authenticatorInfoModalOpen, setAuthenticatorInfoModalOpen] = useState(false);
 
   // Recovery Codes State
   const [recoveryModalOpen, setRecoveryModalOpen] = useState(false);
@@ -606,14 +584,6 @@ export default function DashboardPage() {
     }
   };
 
-  // MFA Pairing Modal State
-  const [pairingModalOpen, setPairingModalOpen] = useState(false);
-  const [setupData, setSetupData] = useState<MfaSetupResponse | null>(null);
-  const [totpCode, setTotpCode] = useState("");
-  const [copiedKey, setCopiedKey] = useState(false);
-  const [pairingSuccess, setPairingSuccess] = useState("");
-  const [pairingValidationErr, setPairingValidationErr] = useState("");
-
   // Add / Configure Service Modal State
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [activeModalTab, setActiveModalTab] = useState<"templates" | "custom" | "vault">("templates");
@@ -966,62 +936,6 @@ export default function DashboardPage() {
     }
   };
 
-  const handleOpenPairingModal = async () => {
-    if (!user) return;
-    setPairingModalOpen(true);
-    setPairingSuccess("");
-    setPairingValidationErr("");
-    setTotpCode("");
-    setCopiedKey(false);
-    setMfaError(null);
-
-    const res = await setup(user.userId);
-    if (res) {
-      setSetupData(res);
-    }
-  };
-
-  const handleCopySecret = () => {
-    if (!setupData?.secretKey) return;
-    navigator.clipboard.writeText(setupData.secretKey);
-    setCopiedKey(true);
-    setTimeout(() => setCopiedKey(false), 2000);
-  };
-
-  const handleVerifyPairing = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    setPairingValidationErr("");
-
-    const cleanCode = totpCode.trim();
-    if (!/^\d{6}$/.test(cleanCode)) {
-      setPairingValidationErr("Please enter a valid 6-digit TOTP code.");
-      return;
-    }
-
-    const res = await verifySetup(user.userId, cleanCode);
-    if (res && res.success) {
-      setPairingSuccess("Authenticator successfully paired and activated.");
-      updateStoredUser({ mfaEnabled: true });
-      setUser((prev) => (prev ? { ...prev, mfaEnabled: true } : null));
-
-      if (res.recoveryCodes && res.recoveryCodes.length > 0) {
-        setRecoveryCodes(res.recoveryCodes);
-        setRemainingRecoveryCount(res.recoveryCodes.length);
-        setRecoverySuccess("MFA activated! Please save your 8 single-use emergency recovery codes below.");
-      }
-
-      setTimeout(() => {
-        setPairingModalOpen(false);
-        setSetupData(null);
-        setTotpCode("");
-        if (res.recoveryCodes && res.recoveryCodes.length > 0) {
-          setRecoveryModalOpen(true);
-        }
-      }, 1200);
-    }
-  };
-
   const handleConnectTemplate = async (templateId: string) => {
     setConnectingId(templateId);
     setModalErr("");
@@ -1199,7 +1113,7 @@ export default function DashboardPage() {
         user={user}
         sidebarOpen={sidebarOpen}
         onCloseMobile={() => setSidebarOpen(false)}
-        onOpenPairingModal={handleOpenPairingModal}
+        onOpenPairingModal={() => setAuthenticatorInfoModalOpen(true)}
         onLogout={handleLogout}
       />
 
@@ -1331,10 +1245,10 @@ export default function DashboardPage() {
             </div>
             <button
               type="button"
-              onClick={handleOpenPairingModal}
+              onClick={() => setAuthenticatorInfoModalOpen(true)}
               className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shrink-0 cursor-pointer transition-colors"
             >
-              Pair Device Now
+              Link Mobile App
             </button>
           </div>
         )}
@@ -1542,8 +1456,7 @@ export default function DashboardPage() {
                     </div>
                   )}
 
-            {user?.mfaEnabled ? (
-                    <>
+            {user?.mfaEnabled && (
                       <button
                         type="button"
                         onClick={async () => {
@@ -1567,37 +1480,26 @@ export default function DashboardPage() {
                         </svg>
                         <span>MFA Recovery Codes</span>
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProfileDropdownOpen(false);
-                          setDisableError("");
-                          setDisableModalOpen(true);
-                        }}
-                        className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-amber-400 hover:bg-amber-500/10 transition-colors flex items-center gap-2 cursor-pointer"
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                        </svg>
-                        <span>Disable 2FA</span>
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileDropdownOpen(false);
-                        handleOpenPairingModal();
-                      }}
-                      className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                      </svg>
-                      <span>Enable 2FA (Pair App)</span>
-                    </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileDropdownOpen(false);
+                      setAuthenticatorInfoModalOpen(true);
+                    }}
+                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                      </svg>
+                      <span>Mobile Authenticator</span>
+                    </div>
+                    <span className={`text-[11px] ${user?.mfaEnabled ? "text-emerald-400" : "text-amber-400"}`}>
+                      {user?.mfaEnabled ? "Linked" : "Not Linked"}
+                    </span>
+                  </button>
 
                   <button
                     type="button"
@@ -1674,30 +1576,19 @@ export default function DashboardPage() {
               <span>{isExtensionInstalled ? "Extension Active" : "Install Extension"}</span>
             </button>
 
-            {user?.mfaEnabled ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setDisableError("");
-                  setDisableModalOpen(true);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-                title="2-Factor Authentication is active. Click to disable."
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>2FA: ON</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleOpenPairingModal}
-                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-                title="2-Factor Authentication is disabled. Click to pair device."
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                <span>2FA: OFF</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setAuthenticatorInfoModalOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+              title={
+                user?.mfaEnabled
+                  ? "Sentinel Mobile Authenticator is linked (1 user, 1 device)."
+                  : "Sign in on Sentinel Mobile Authenticator to auto-link your device."
+              }
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${user?.mfaEnabled ? "bg-emerald-400" : "bg-amber-400"}`} />
+              <span>{user?.mfaEnabled ? "2FA: Linked" : "2FA: Not Linked"}</span>
+            </button>
 
             {!isEnterpriseEmployee && planLimits && (
               <Link
@@ -2450,13 +2341,13 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* MFA Pairing Modal */}
-      {pairingModalOpen && (
+      {/* Mobile Authenticator Status Modal (1-User-1-Device Auto-Pair) */}
+      {authenticatorInfoModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="relative w-full max-w-md rounded-xl bg-slate-950 border border-white/10 p-5 sm:p-6 shadow-2xl text-white">
             <button
               type="button"
-              onClick={() => setPairingModalOpen(false)}
+              onClick={() => setAuthenticatorInfoModalOpen(false)}
               className="absolute top-4 right-4 p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -2464,175 +2355,56 @@ export default function DashboardPage() {
               </svg>
             </button>
 
-            <div className="text-center mb-5">
-              <div className="inline-flex p-2.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 mb-2.5">
+            <div className="text-center mb-4">
+              <div
+                className={`inline-flex p-2.5 rounded-lg border mb-2.5 ${
+                  user?.mfaEnabled
+                    ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
+                    : "bg-amber-500/10 border-amber-500/20 text-amber-400"
+                }`}
+              >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
                 </svg>
               </div>
-              <h3 className="text-base font-semibold tracking-tight text-white">Pair Mobile Authenticator</h3>
+              <h3 className="text-base font-semibold tracking-tight text-white">
+                Sentinel Mobile Authenticator
+              </h3>
               <p className="text-xs text-slate-400 mt-1">
-                Scan the QR code with your mobile authenticator app or enter the manual pairing key.
+                {user?.mfaEnabled
+                  ? "Your account is linked to your Sentinel Mobile Authenticator (1 user, 1 device)."
+                  : "Sign in on the Sentinel Mobile Authenticator app to automatically link your device."}
               </p>
             </div>
 
-            {(pairingValidationErr || mfaError) && (
-              <div className="mb-4 p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
-                <svg className="w-4 h-4 shrink-0 text-red-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                </svg>
-                <span>{pairingValidationErr || mfaError}</span>
-              </div>
-            )}
-
-            {pairingSuccess && (
-              <div className="mb-4 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
-                <svg className="w-4 h-4 shrink-0 text-emerald-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-                <span>{pairingSuccess}</span>
-              </div>
-            )}
-
-            {mfaLoading && !setupData ? (
-              <div className="py-10 flex flex-col items-center justify-center gap-2.5">
-                <svg className="animate-spin h-6 w-6 text-cyan-400" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                <p className="text-xs text-slate-400">Generating secure pairing secret...</p>
-              </div>
-            ) : setupData ? (
-              <div className="space-y-3.5">
-                {setupData.otpAuthUri && (
-                  <div className="flex flex-col items-center p-3 rounded-xl bg-slate-900 border border-white/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(setupData.otpAuthUri)}`}
-                      alt="Authenticator QR Code"
-                      className="w-36 h-36 rounded-lg bg-white p-2 object-contain"
-                    />
-                    <span className="text-[11px] text-slate-400 mt-2 font-mono">{setupData.accountEmail || user?.email}</span>
-                  </div>
-                )}
-
-                {setupData.secretKey && (
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">
-                      Manual Secret Key
-                    </label>
-                    <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-900 border border-white/10">
-                      <code className="text-xs text-cyan-300 font-mono tracking-wider flex-1 truncate">
-                        {setupData.secretKey}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={handleCopySecret}
-                        className="px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-white transition-colors cursor-pointer shrink-0"
-                      >
-                        {copiedKey ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                <form onSubmit={handleVerifyPairing} className="pt-1">
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5 text-center">
-                    Enter 6-Digit Authenticator Code
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value)}
-                    placeholder="000000"
-                    className="w-full text-center text-lg tracking-[0.3em] font-mono font-bold bg-slate-900 border border-white/15 rounded-lg py-2 text-cyan-300 placeholder-slate-600 focus:outline-none focus:border-cyan-500/60 transition-colors mb-3.5"
-                  />
-
-                  <button
-                    type="submit"
-                    disabled={mfaLoading || !!pairingSuccess}
-                    className="w-full py-2.5 px-4 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    {mfaLoading ? (
-                      <>
-                        <svg className="animate-spin h-3.5 w-3.5 text-slate-950" viewBox="0 0 24 24" fill="none">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                        </svg>
-                        <span>Verifying code...</span>
-                      </>
-                    ) : (
-                      <span>Verify & Activate MFA</span>
-                    )}
-                  </button>
-                </form>
-
-                <div className="mt-3 pt-3 border-t border-slate-800 text-center">
-                  <Link
-                    href="/download"
-                    target="_blank"
-                    className="text-[11px] text-cyan-400 hover:text-cyan-300 font-medium transition-colors inline-flex items-center gap-1.5"
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                    </svg>
-                    <span>Need the app? Download Sentinel Authenticator APK</span>
-                  </Link>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      )}
-
-      {/* 2FA Disable Confirmation Modal */}
-      {disableModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-[#0d1522] border border-amber-500/30 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-left">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-white">Disable Two-Factor Authentication</h3>
-                <p className="text-xs text-slate-400 mt-0.5">MFA Security Policy Adjustment</p>
-              </div>
+            <div className="p-3.5 rounded-xl bg-slate-900 border border-white/10 text-xs text-slate-300 leading-relaxed mb-5">
+              {user?.mfaEnabled ? (
+                <p>
+                  Two-Factor Authentication is active and bound to your mobile device. Push approvals and TOTP verification are handled directly through the Sentinel Mobile app.
+                </p>
+              ) : (
+                <p>
+                  Manual QR pairing is no longer needed. Download and sign in to the Sentinel Mobile Authenticator app with <span className="font-mono text-cyan-300">{user?.email}</span> to automatically pair TOTP and bind your device.
+                </p>
+              )}
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed mb-4">
-              Are you sure you want to turn off 2FA for <span className="font-mono text-cyan-300">{user?.email}</span>?
-            </p>
-            <div className="p-3 bg-amber-950/30 border border-amber-500/20 rounded-xl text-[11px] text-amber-200/90 leading-relaxed mb-6">
-              Disabling 2FA will delete your paired secret key. Subsequent sign-ins will only require your password without secondary authenticator challenge.
-            </div>
-
-            {disableError && (
-              <div className="mb-4 p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-xs">
-                {disableError}
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2.5">
+            <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5">
+              {!user?.mfaEnabled && (
+                <Link
+                  href="/download"
+                  target="_blank"
+                  className="w-full sm:w-auto text-center px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-colors"
+                >
+                  Download Mobile App
+                </Link>
+              )}
               <button
                 type="button"
-                disabled={disableLoading}
-                onClick={() => setDisableModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700 transition-colors cursor-pointer"
+                onClick={() => setAuthenticatorInfoModalOpen(false)}
+                className="w-full sm:w-auto px-4 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold cursor-pointer"
               >
-                Keep 2FA Enabled
-              </button>
-              <button
-                type="button"
-                disabled={disableLoading}
-                onClick={handleConfirmDisableMfa}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-[0.99] text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
-              >
-                {disableLoading ? "Disabling..." : "Confirm & Turn Off 2FA"}
+                Close
               </button>
             </div>
           </div>

@@ -343,7 +343,7 @@ export default function WorkspaceSidebar({
               {onOpenPairingModal ? (
                 <button
                   type="button"
-                  title="Pair Mobile 2FA"
+                  title="Mobile Authenticator Status"
                   onClick={() => {
                     onOpenPairingModal();
                     onCloseMobile();
@@ -356,10 +356,10 @@ export default function WorkspaceSidebar({
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                      d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
                     />
                   </svg>
-                  {!effectiveCollapsed && <span>Pair Mobile 2FA</span>}
+                  {!effectiveCollapsed && <span>Mobile Authenticator</span>}
                 </button>
               ) : (
                 <Link
