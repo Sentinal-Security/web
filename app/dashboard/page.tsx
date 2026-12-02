@@ -31,6 +31,7 @@ import {
   getMfaChallengeStatus,
   updateMfaPreference,
   verifyMfaLogin,
+  fetchBillingTier,
 } from "@/lib/api";
 import { SessionDto } from "@/types/admin";
 import { SecurityAuditRecord } from "@/types/audit";
@@ -250,6 +251,20 @@ export default function DashboardPage() {
   const isAdmin = user?.role === "ADMIN";
   const isPersonalAccount = user?.company?.toLowerCase() === "personal";
   const isEnterpriseEmployee = Boolean(user?.company && !isPersonalAccount && user.role !== "ADMIN");
+  const [planLimits, setPlanLimits] = useState<{
+    maxApps: number;
+    maxUsersPerApp: number;
+    displayName: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!user?.userId) return;
+    fetchBillingTier(user.userId, user.company).then((res) => {
+      if (res.success && res.data?.limits) {
+        setPlanLimits(res.data.limits);
+      }
+    });
+  }, [user?.userId, user?.company, apps.length]);
   const [forbiddenModal, setForbiddenModal] = useState<{ appName: string; reason: string; title?: string } | null>(null);
   const [launchingAppId, setLaunchingAppId] = useState<string | null>(null);
 
@@ -1499,10 +1514,10 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Billing */}
-                  {(isAdmin || isPersonalAccount) && (
+                    {(isAdmin || isPersonalAccount) && (
                     <div className="mt-2 pt-2 border-t border-white/10 space-y-0.5">
                       <Link
-                        href="/pricing"
+                        href="/plans"
                         onClick={() => setProfileDropdownOpen(false)}
                         className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
                       >
@@ -1684,20 +1699,45 @@ export default function DashboardPage() {
               </button>
             )}
 
-            {!isEnterpriseEmployee && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (isPersonalAccount) setActiveModalTab("vault");
-                  setAddModalOpen(true);
-                }}
-                className="px-3 py-1.5 rounded-lg bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+            {!isEnterpriseEmployee && planLimits && (
+              <Link
+                href="/plans"
+                title="View plan limits and upgrade"
+                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                  planLimits.maxApps > 0 && apps.length >= planLimits.maxApps
+                    ? "bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20"
+                    : "bg-white/5 border-white/10 text-slate-300 hover:text-white hover:bg-white/10"
+                }`}
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
-                <span>{isPersonalAccount ? "Add Website" : "Add Application"}</span>
-              </button>
+                <span>
+                  {apps.length} / {planLimits.maxApps < 0 ? "Unlimited" : planLimits.maxApps} Apps
+                </span>
+              </Link>
+            )}
+
+            {!isEnterpriseEmployee && (
+              planLimits && planLimits.maxApps > 0 && apps.length >= planLimits.maxApps ? (
+                <Link
+                  href="/plans"
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-semibold transition-colors flex items-center gap-1.5"
+                >
+                  <span>Upgrade Plan</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isPersonalAccount) setActiveModalTab("vault");
+                    setAddModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-accent-primary hover:bg-accent-primary-hover text-accent-primary-fg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  <span>{isPersonalAccount ? "Add Website" : "Add Application"}</span>
+                </button>
+              )
             )}
           </div>
         </div>
