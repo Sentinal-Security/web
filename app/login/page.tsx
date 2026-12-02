@@ -698,6 +698,28 @@ function LoginPageContent() {
     }
   };
 
+  const handleRestartPushChallenge = async () => {
+    if (!mfaChallenge) return;
+    setValidationError("");
+    setMfaError(null);
+    const origin = appName ? `${appName} Login` : "Sentinel Web Portal";
+    const res = await initiateMfaChallenge(mfaChallenge.userId, mfaChallenge.email || email.trim(), origin);
+    if (res.success && res.data?.challengeId) {
+      setMfaChallenge((prev) =>
+        prev
+          ? {
+              ...prev,
+              challengeId: res.data!.challengeId,
+              matchCode: res.data!.matchCode,
+            }
+          : prev
+      );
+      setMfaMode("push");
+    } else {
+      setValidationError(res.message || "Unable to initiate a new push challenge.");
+    }
+  };
+
   useEffect(() => {
     if (!mfaChallenge?.challengeId || mfaMode !== "push") return;
 
@@ -1555,7 +1577,7 @@ function LoginPageContent() {
                       {mfaChallenge.challengeId && (
                         <button
                           type="button"
-                          onClick={() => setMfaMode("push")}
+                          onClick={handleRestartPushChallenge}
                           className="w-full mt-2.5 py-2.5 px-4 bg-slate-800/60 hover:bg-slate-700/60 text-[#38e1ff] text-xs font-medium rounded-xl border border-cyan-500/30 transition-all cursor-pointer"
                         >
                           Approve with push notification
@@ -1669,11 +1691,7 @@ function LoginPageContent() {
                         {mfaChallenge.challengeId && (
                           <button
                             type="button"
-                            onClick={() => {
-                              setMfaMode("push");
-                              setValidationError("");
-                              setMfaError(null);
-                            }}
+                            onClick={handleRestartPushChallenge}
                             className="w-full py-2.5 px-4 bg-slate-800/60 hover:bg-slate-700/60 text-[#38e1ff] text-xs font-medium rounded-xl border border-cyan-500/30 transition-all cursor-pointer"
                           >
                             Approve with push notification
