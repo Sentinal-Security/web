@@ -7,9 +7,9 @@ import WorkspaceSidebar from "@/components/WorkspaceSidebar";
 import { useBackendGuard } from "@/components/BackendGuard";
 import { getStoredSession, updateStoredUser, clearSession } from "@/lib/session";
 import { User } from "@/types/auth";
+import { SandboxCheckoutModal } from "@/components/SandboxCheckoutModal";
 import {
   fetchBillingTier,
-  createPaypalOrder,
   capturePaypalOrder,
   recordAuditEvent,
   validateSsoSession,
@@ -198,15 +198,6 @@ export default function PlansPage() {
 
   const [selectedPlan, setSelectedPlan] = useState<PlanDefinition | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [processing, setProcessing] = useState(false);
-  const [checkoutError, setCheckoutError] = useState("");
-  const [receipt, setReceipt] = useState<{
-    orderId: string;
-    invoiceNumber: string;
-    tier: string;
-    amount: number;
-    billingCycle: string;
-  } | null>(null);
 
   const loadTierData = useCallback(async () => {
     const session = getStoredSession();
@@ -309,63 +300,7 @@ export default function PlansPage() {
     }
 
     setSelectedPlan(plan);
-    setCheckoutError("");
-    setReceipt(null);
     setCheckoutOpen(true);
-  };
-
-  const handleConfirmUpgrade = async () => {
-    if (!user || !selectedPlan) return;
-    setProcessing(true);
-    setCheckoutError("");
-    const cycle = annualBilling ? "ANNUAL" : "MONTHLY";
-
-    try {
-      const orderRes = await createPaypalOrder(user.userId, selectedPlan.id, cycle);
-      if (!orderRes.success || !orderRes.data?.orderId) {
-        setCheckoutError(orderRes.message || "Failed to initiate checkout order.");
-        setProcessing(false);
-        return;
-      }
-
-      const captureRes = await capturePaypalOrder(
-        user.userId,
-        orderRes.data.orderId,
-        selectedPlan.id,
-        cycle
-      );
-      if (!captureRes.success) {
-        setCheckoutError(captureRes.message || "Failed to activate subscription.");
-        setProcessing(false);
-        return;
-      }
-
-      updateStoredUser({ subscriptionTier: selectedPlan.id });
-      await loadTierData();
-
-      recordAuditEvent({
-        userId: user.userId,
-        userEmail: user.email,
-        company: companyName,
-        category: "BILLING",
-        actionType: "SUBSCRIPTION_UPGRADED",
-        severity: "INFO",
-        targetResource: `Plan: ${selectedPlan.name}`,
-        details: `Upgraded ${companyName} to ${selectedPlan.id} (${cycle}).`,
-      });
-
-      setReceipt({
-        orderId: captureRes.data?.orderId || orderRes.data.orderId,
-        invoiceNumber: captureRes.data?.invoiceNumber || "INV-2026",
-        tier: selectedPlan.name,
-        amount: getTotalAmount(selectedPlan, annualBilling),
-        billingCycle: cycle,
-      });
-    } catch {
-      setCheckoutError("Network error completing upgrade.");
-    } finally {
-      setProcessing(false);
-    }
   };
 
   const appUsagePercent =
@@ -612,95 +547,39 @@ export default function PlansPage() {
           })}
         </div>
 
-        {/* Checkout Modal */}
-        {checkoutOpen && selectedPlan && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-            <div className="bg-slate-950 border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
-                <h3 className="text-base font-bold text-white">
-                  {receipt ? "Subscription Activated" : `Upgrade to ${selectedPlan.name}`}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setCheckoutOpen(false)}
-                  className="text-slate-400 hover:text-white cursor-pointer text-xs"
-                >
-                  Close
-                </button>
-              </div>
-
-              {receipt ? (
-                <div className="space-y-3 text-xs">
-                  <p className="text-emerald-300 font-semibold">
-                    Your workspace is now active on {receipt.tier}.
-                  </p>
-                  <div className="rounded-xl bg-slate-900 border border-white/10 p-3 space-y-1.5 text-slate-300">
-                    <div className="flex justify-between">
-                      <span>Order ID</span>
-                      <span className="font-mono text-white">{receipt.orderId}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Invoice</span>
-                      <span className="font-mono text-white">{receipt.invoiceNumber}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Amount Charged</span>
-                      <span className="font-bold text-white">${receipt.amount.toFixed(2)} USD</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setCheckoutOpen(false)}
-                    className="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold cursor-pointer"
-                  >
-                    Done
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4 text-xs">
-                  <div className="rounded-xl bg-slate-900 border border-white/10 p-3.5 space-y-2">
-                    <div className="flex justify-between text-slate-300">
-                      <span>Plan</span>
-                      <span className="font-semibold text-white">{selectedPlan.name}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-300">
-                      <span>Max Applications</span>
-                      <span className="font-semibold text-cyan-300">
-                        {selectedPlan.maxApps < 0 ? "Unlimited" : selectedPlan.maxApps}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-slate-300">
-                      <span>Max Users per App</span>
-                      <span className="font-semibold text-cyan-300">
-                        {selectedPlan.maxUsersPerApp < 0 ? "Unlimited" : selectedPlan.maxUsersPerApp}
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-slate-300 pt-2 border-t border-white/10">
-                      <span>Total ({annualBilling ? "Annual" : "Monthly"})</span>
-                      <span className="font-bold text-white text-sm">
-                        ${getTotalAmount(selectedPlan, annualBilling).toFixed(2)} USD
-                      </span>
-                    </div>
-                  </div>
-
-                  {checkoutError && (
-                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300">
-                      {checkoutError}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={processing}
-                    onClick={handleConfirmUpgrade}
-                    className="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 disabled:opacity-50 text-slate-950 font-bold cursor-pointer"
-                  >
-                    {processing ? "Processing PayPal Sandbox..." : "Confirm & Activate Plan"}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+        {/* Unified Sandbox Checkout Modal */}
+        {user && selectedPlan && (
+          <SandboxCheckoutModal
+            open={checkoutOpen}
+            onClose={() => setCheckoutOpen(false)}
+            plan={{
+              id: selectedPlan.id,
+              name: selectedPlan.name,
+              maxApps: selectedPlan.maxApps,
+              maxUsersPerApp: selectedPlan.maxUsersPerApp,
+            }}
+            totalAmount={getTotalAmount(selectedPlan, annualBilling)}
+            annualBilling={annualBilling}
+            userId={user.userId}
+            userEmail={user.email}
+            companyName={companyName}
+            onSuccess={async (result) => {
+              updateStoredUser({ subscriptionTier: selectedPlan.id });
+              await loadTierData();
+              recordAuditEvent({
+                userId: user.userId,
+                userEmail: user.email,
+                company: companyName,
+                category: "BILLING",
+                actionType: result.paymentMethod.startsWith("CARD_SANDBOX")
+                  ? "CARD_SANDBOX_PURCHASE"
+                  : "SUBSCRIPTION_UPGRADED",
+                severity: "INFO",
+                targetResource: `Plan: ${selectedPlan.name}`,
+                details: `Upgraded ${companyName} to ${selectedPlan.id} via ${result.paymentMethod} (${result.orderId}).`,
+              });
+            }}
+          />
         )}
       </main>
     </div>

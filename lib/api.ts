@@ -821,10 +821,21 @@ export interface PaypalCaptureResponse {
     orderId: string;
     invoiceNumber?: string;
     amount?: number;
+    paymentMethod?: string;
     status: string;
     membersUpdated: number;
     updatedAt: string;
   };
+}
+
+export interface CardChargeRequest {
+  userId: number;
+  tier: string;
+  billingCycle: string;
+  cardholderName: string;
+  cardNumber: string;
+  expiry: string;
+  cvc: string;
 }
 
 export async function fetchBillingTier(userId?: number, company?: string): Promise<BillingTierResponse> {
@@ -876,6 +887,21 @@ export async function capturePaypalOrder(
     return await res.json();
   } catch {
     return { success: false, message: "Network error capturing PayPal sandbox order" };
+  }
+}
+
+export async function chargeSandboxCard(
+  payload: CardChargeRequest
+): Promise<PaypalCaptureResponse> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/billing/card/charge`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return await res.json();
+  } catch {
+    return { success: false, message: "Network error processing sandbox card payment" };
   }
 }
 
