@@ -287,8 +287,46 @@ export default function StatusPage() {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">
-                Single sign-on password reset, account verification, and emergency recovery dispatches active.
+                {telemetry?.emailDiagnostics?.message ||
+                  "Single sign-on password reset, account verification, and emergency recovery dispatches active."}
               </p>
+              {telemetry?.emailDiagnostics && (
+                <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-white/5 text-[11px] font-mono">
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">SMTP (relay.sh):</span>
+                    <span
+                      className={
+                        telemetry.emailDiagnostics.smtpDown
+                          ? "text-rose-400 font-bold"
+                          : "text-emerald-400 font-bold"
+                      }
+                    >
+                      {telemetry.emailDiagnostics.smtpDown
+                        ? "DOWN"
+                        : telemetry.emailDiagnostics.smtpStatus || "ONLINE"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[10px]">2nd Fallback (Resend):</span>
+                    <span
+                      className={
+                        telemetry.emailDiagnostics.resendConfigured &&
+                        telemetry.emailDiagnostics.resendStatus === "CONNECTED"
+                          ? "text-cyan-300 font-bold"
+                          : "text-amber-400 font-bold"
+                      }
+                    >
+                      {telemetry.emailDiagnostics.resendConfigured
+                        ? telemetry.emailDiagnostics.resendStatus === "CONNECTED"
+                          ? telemetry.emailDiagnostics.resendOwnerOnlyMode
+                            ? "READY (OWNER-ONLY)"
+                            : "READY"
+                          : telemetry.emailDiagnostics.resendStatus || "ERROR"
+                        : "UNCONFIGURED"}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>

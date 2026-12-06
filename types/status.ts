@@ -24,6 +24,17 @@ export interface SystemTelemetry {
     error?: string;
   };
   subsystems: SubsystemStatus[];
+  emailDiagnostics?: {
+    smtpDown?: boolean;
+    smtpStatus?: string;
+    relayOnline?: boolean;
+    relayStatus?: string;
+    resendConfigured?: boolean;
+    resendStatus?: string;
+    resendOwnerOnlyMode?: boolean;
+    primaryProvider?: string;
+    message?: string;
+  };
   incidents: {
     id: string;
     title: string;
